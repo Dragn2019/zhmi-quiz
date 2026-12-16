@@ -31,7 +31,7 @@ async function fixture(t) {
   });
   async function run() {
     proc = spawn(process.execPath, ['server.js'], {
-      env: {...process.env, NODE_ENV:'test', QUIZ_PACK:'', BLUFF_PACK:'', PORT: String(port), HOST_PIN: '1234', DATA_DIR: dir, PUBLIC_ORIGIN: url},
+      env: {...process.env, NODE_ENV:'test', QUIZ_PACK:'', BLUFF_PACK:'', WHO_PACK:'', PORT: String(port), HOST_PIN: '1234', DATA_DIR: dir, PUBLIC_ORIGIN: url},
       stdio: ['ignore', 'ignore', 'inherit']
     });
     for (let i = 0; i < 100; i++) {
@@ -326,4 +326,118 @@ test('bluff: private simultaneous replies, anonymous voting, recovery and switch
     assert.equal(p.state.people.length, 3);
     for (const line of lines) assert.ok(!JSON.stringify(p.state).includes(line));
   }
+});
+
+test('who: private nominations, synchronized defense, opt-in disclosure and room reuse', async t => {
+  const {peer, all, restart} = await fixture(t);
+  const phase = name => all(s => s.g?.phase === name);
+  const h = await peer();
+  h.send('create', {name: 'Host', limit: 2, pin: '1234'});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  h.send('mode', {mode: 'who'});
+  await all(s => s.mode === 'who');
+  assert.equal(h.state.revealVotes, false);
+  const a = await peer();
+  a.send('join', {name: 'Guest A', code});
+  await all(s => s.people.length === 2);
+  await h.denied('start');
+  const b = await peer();
+  b.send('join', {name: 'Guest B', code});
+  await all(s => s.people.length === 3);
+  const group = [h, a, b];
+  const ids = group.map(p => p.id);
+  await a.denied('disclosure', {revealVotes: true});
+  h.send('start');
+  await phase('nominate');
+  assert.equal(h.game.count, 15);
+  assert.ok(h.game.prompt);
+  const firstStep = h.state.step;
+  await h.denied('disclosure', {revealVotes: true});
+  await h.denied('nominate', {id: h.id});
+  await a.denied('skipWho');
+  a.send('nominate', {id: h.id});
+  await all(s => s.g.voted.length === 1);
+  await restart();
+  await all(s => s.people.every(p => p.online));
+  assert.equal(a.game.mine, h.id);
+  assert.equal(h.game.mine, null);
+  assert.equal(b.game.mine, null);
+  await a.denied('nominate', {id: b.id});
+  await b.denied('tally');
+  function privateBallot() {
+    for (const p of group) {
+      assert.equal(p.game.phase, 'nominate');
+      assert.deepEqual(p.game.results, []);
+      assert.deepEqual(p.game.leaders, []);
+      assert.deepEqual(p.game.awards, []);
+      assert.ok(!('votes' in p.game) && !('deck' in p.game));
+      assert.ok(p.state.people.every(player => player.score === 0));
+    }
+  }
+  privateBallot();
+  assert.ok(group.every(p => p.state.step === firstStep));
+  h.send('nominate', {id: b.id});
+  b.send('nominate', {id: h.id});
+  await phase('defend');
+  for (const p of group) {
+    assert.ok(p.state.step > firstStep);
+    assert.deepEqual(p.game.leaders, [h.id]);
+    assert.equal(p.game.results.find(r => r.id === h.id).total, 2);
+    assert.ok(p.game.results.every(r => r.voters === null));
+    assert.ok(p.game.remainingMs > 0 && p.game.remainingMs <= 20000);
+  }
+  await a.denied('pauseClock');
+  h.send('pauseClock');
+  await all(s => s.g.paused);
+  const frozen = h.game.remainingMs;
+  await restart();
+  await all(s => s.people.every(p => p.online));
+  assert.ok(group.every(p => p.game.paused && p.game.remainingMs === frozen));
+  await b.denied('resumeClock');
+  h.send('resumeClock');
+  await all(s => !s.g.paused);
+  await a.denied('nextWho');
+  h.send('nextWho');
+  await phase('nominate');
+  await a.denied('nominate', {id: b.id, step: firstStep});
+  h.send('skipWho');
+  await all(s => s.g.number === 3);
+  assert.ok(group.every(p => p.game.voted.length === 0 && p.game.mine === null));
+  h.send('nominate', {id: a.id});
+  await all(s => s.g.voted.length === 1);
+  h.send('tally');
+  await phase('defend');
+  assert.deepEqual(a.game.leaders, [a.id]);
+  await b.denied('endWho');
+  h.send('endWho');
+  await phase('finished');
+  assert.ok(h.game.awards.some(award => award.leaders.includes(h.id) && award.total === 2));
+  h.send('restart');
+  await all(s => s.g === null);
+
+  // Even with disclosure enabled, the server must wait until voting closes.
+  h.send('disclosure', {revealVotes: true});
+  await all(s => s.revealVotes === true);
+  h.send('start');
+  await phase('nominate');
+  h.send('nominate', {id: a.id});
+  a.send('nominate', {id: b.id});
+  await all(s => s.g.voted.length === 2);
+  assert.equal(b.game.mine, null);
+  privateBallot();
+  b.send('nominate', {id: h.id});
+  await phase('defend');
+  for (const p of group) {
+    assert.deepEqual(new Set(p.game.leaders), new Set(ids));
+    for (const [voter, target] of [[h, a], [a, b], [b, h]]) {
+      assert.deepEqual(p.game.results.find(r => r.id === target.id).voters, [voter.id]);
+    }
+  }
+  h.send('backLobby');
+  await all(s => s.g === null);
+  h.send('mode', {mode: 'quiz'});
+  await all(s => s.mode === 'quiz');
+  assert.deepEqual(group.map(p => p.id), ids);
+  assert.ok(group.every(p => p.state.code === code && p.state.host === h.id));
 });

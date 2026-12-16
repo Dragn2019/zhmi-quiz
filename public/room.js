@@ -1,5 +1,6 @@
 import {icon,ava,esc,button as btn,levels,disabled} from './ui.js';
 import {gamePicker,renderBluff} from './bluff-ui.js';
+import {renderWho} from './who-ui.js';
 
 const byId=(r,id)=>r.people.find(p=>p.id===id);
 const guests=r=>r.people.filter(p=>p.id!==r.host);
@@ -14,7 +15,10 @@ function person(r,p,end='',cls=''){
 }
 function lobby(r,h,first){
   const all=guests(r), online=all.filter(p=>p.online);
-  const bluff=r.mode==='bluff', need=bluff?2:1;
+  const bluff=r.mode==='bluff', poll=r.mode==='who', need=bluff||poll?2:1;
+  const disclosure=`<label>Итоги голосования<select id="disclosure"><option value="secret">Анонимно</option><option value="open" ${r.revealVotes?'selected':''}>С именами</option></select></label>`;
+  const details=poll?note('15 вопросов · 18+ · '+(h && online.length<need?'Ждём ещё '+(need-online.length===1?'одного игрока. ':'двух игроков. '):'')+
+    (r.revealVotes?'После голосования все увидят, кто за кого голосовал.':'Все увидят только число голосов за каждого.')+' Ведущий тоже играет.'):'';
   const firstTurn=`<label>Первый ход<select name="id" id="first" ${disabled(!online.length)}>${online.length?online.map(p=>'<option value="'+p.id+'" '+(first===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join(''):'<option>Нет игроков</option>'}</select></label>`;
   const rounds=`<label>Раундов<select id="rounds">${[5,10,15,25,50].map(n=>'<option '+(r.count===n?'selected':'')+'>'+n+'</option>').join('')}</select></label>`;
   return gamePicker(r.mode,h)+`<div class="lobby">
@@ -23,7 +27,7 @@ function lobby(r,h,first){
       ${note('Поделись кодом или ссылкой с друзьями')}
       ${btn('copy',r.code.slice(0,3)+' '+r.code.slice(3)+icon('copy'),'code','aria-label="Скопировать код '+r.code+'"')}
       <button class="mobileQr plain" data-do="qr">Показать QR-код</button>
-      <button class="qrBtn"  aria-label="Увеличить QR-код" data-do="qr"><img src="/qr/${r.code}" alt="QR-код комнаты"></button>
+      <button class="qrBtn"  aria-label="Увеличить QR-код" data-do="qr"><img src="/qr/${r.code}?game=${r.mode}" alt="QR-код комнаты"></button>
       ${btn('link',icon('link')+'Скопировать ссылку','accent large')}
     </section>
     <section class="card waiting">
@@ -31,14 +35,15 @@ function lobby(r,h,first){
       ${person(r,byId(r,r.host),tag(icon('crown')+'Ведущий','yellow'),'host')}
       <div class="roster">
         ${all.map(p=>person(r,p,h?btn('member:'+p.id,icon('more'),'plain','aria-label="Настроить игрока '+esc(p.name)+'"'):'')).join('')}
-        ${all.length?'':'<div class="empty"><img src="'+(bluff?'/bluff.svg':'/star.svg')+'" alt="">Ждём игроков…</div>'}
+        ${all.length?'':'<div class="empty"><img src="'+(poll?'/who.svg':bluff?'/bluff.svg':'/star.svg')+'" alt="">Ждём игроков…</div>'}
       </div>
       ${h?`<form id="start" class="stack">
         <div class="slots"><label>Мест<select id="capacity">${levels(r.limit,need)}</select></label>
-        ${bluff?rounds:firstTurn}</div>
+        ${poll?disclosure:bluff?rounds:firstTurn}</div>
+        ${details}
         ${bluff?note(online.length<need?'Для старта нужны хотя бы два игрока на связи.':'Ты пишешь свой ответ, а друзья пытаются тебя скопировать.'):''}
         <button class="primary large" ${disabled(online.length<need)}>Начать игру ${icon('arrow')}</button>
-      </form>`:msg('Ждём старта от ведущего')+(bluff?note('Раундов в игре · '+r.count+'. Придумай ответ от лица ведущего и попробуй обмануть друзей.'):'')}
+      </form>`:msg('Ждём старта от ведущего')+details+(bluff?note('Раундов в игре · '+r.count+'. Придумай ответ от лица ведущего и попробуй обмануть друзей.'):'')}
     </section>
   </div>`;
 }
@@ -162,6 +167,7 @@ export function renderRoom(r,first){
   const h=r.me===r.host, me=byId(r,r.me), g=r.g, ps=guests(r);
   const banner=!byId(r,r.host).online?msg('Ведущий не в сети. Ждём возвращения…'):'';
   if(!g)return banner+lobby(r,h,first);
+  if(g.mode==='who')return banner+renderWho(r);
   if(g.mode==='bluff')return banner+renderBluff(r,scoreboard(r,ps));
   const heading=g.phase==='finished'?'Итоги':g.final?'Финал':'Раунд '+(g.round+1);
   const controls=(h?'<div class="row">'+(r.undo?btn('undo',icon('undo')+'Отменить','tool'):'')+(!g.final?btn('manage',icon('gear')+'Управление','tool'):btn('askLobby',icon('undo')+'В комнату','tool'))+'</div>':tag('Твой счёт · '+tally(me.score),'yellow'));

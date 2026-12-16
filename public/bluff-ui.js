@@ -15,7 +15,8 @@ export const bluffRules=`
 
 const games=[
   ['quiz','Кто знает меня лучше?','Викторина · 2 раунда и финал','star'],
-  ['bluff','Я такого не говорил!','Блеф · от 2 игроков · 18+','bluff']
+  ['bluff','Я такого не говорил!','Блеф · от 2 игроков · 18+','bluff'],
+  ['who','Кто из нас, блин?','Голосование · 15 вопросов · 18+','who']
 ];
 export function gamePicker(mode,interactive,create=false) {
   return `<div class="gamePicker${create?' compact':''}" role="group" aria-label="Выбор игры">${games.map(([key,title,about,art])=>{

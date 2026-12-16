@@ -8,6 +8,7 @@ shared/
 
 questions.json
 situations.json
+who.json
 *.json.gz
 *.env
 *.env.*
