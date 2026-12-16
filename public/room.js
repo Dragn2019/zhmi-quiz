@@ -17,8 +17,9 @@ function lobby(r,h,first){
   const all=guests(r), online=all.filter(p=>p.online);
   const bluff=r.mode==='bluff', poll=r.mode==='who', need=bluff||poll?2:1;
   const disclosure=`<label>Итоги голосования<select id="disclosure"><option value="secret">Анонимно</option><option value="open" ${r.revealVotes?'selected':''}>С именами</option></select></label>`;
-  const details=poll?note('15 вопросов · 18+ · '+(h && online.length<need?'Ждём ещё '+(need-online.length===1?'одного игрока. ':'двух игроков. '):'')+
-    (r.revealVotes?'После голосования все увидят, кто за кого голосовал.':'Все увидят только число голосов за каждого.')+' Ведущий тоже играет.'):'';
+  const pack=`<label class="packChoice">Вопросы<select id="whoPack"><option value="spicy">Погорячее 18+</option><option value="classic" ${!r.spicy?'selected':''}>Классика</option></select></label>`;
+  const details=poll?note('15 вопросов · '+(r.spicy?'Погорячее 18+':'Классика')+' · '+(h && online.length<need?'Ждём ещё '+(need-online.length===1?'одного игрока. ':'двух игроков. '):'')+
+    (r.revealVotes?'При выборе игрока видны имена голосовавших.':'При выборе игрока видны только числа.')+' Вердикт всегда тайный. Ведущий тоже играет.'):'';
   const firstTurn=`<label>Первый ход<select name="id" id="first" ${disabled(!online.length)}>${online.length?online.map(p=>'<option value="'+p.id+'" '+(first===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join(''):'<option>Нет игроков</option>'}</select></label>`;
   const rounds=`<label>Раундов<select id="rounds">${[5,10,15,25,50].map(n=>'<option '+(r.count===n?'selected':'')+'>'+n+'</option>').join('')}</select></label>`;
   return gamePicker(r.mode,h)+`<div class="lobby">
@@ -40,6 +41,7 @@ function lobby(r,h,first){
       ${h?`<form id="start" class="stack">
         <div class="slots"><label>Мест<select id="capacity">${levels(r.limit,need)}</select></label>
         ${poll?disclosure:bluff?rounds:firstTurn}</div>
+        ${poll?pack:''}
         ${details}
         ${bluff?note(online.length<need?'Для старта нужны хотя бы два игрока на связи.':'Ты пишешь свой ответ, а друзья пытаются тебя скопировать.'):''}
         <button class="primary large" ${disabled(online.length<need)}>Начать игру ${icon('arrow')}</button>

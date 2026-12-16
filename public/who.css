@@ -164,3 +164,70 @@
   .compact .gameChoice strong{font-size:11px}
   .slots select{font-size:15px;padding-inline:8px}
 }
+.packChoice{display:flex;align-items:center;gap:14px}
+.packChoice select{display:block;flex:1;padding:10px 12px}
+.whoQuestion.double{background:#ffbfdf}
+.doubleTag{padding:5px 11px;font-size:15px;line-height:1.25;font-weight:800;border-radius:20px;background:var(--ink);color:#fff}
+.suspects.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.firstVotes{font-size:16px;margin-top:24px}
+.firstVotes+.tallies{margin-top:8px}
+.stakes{padding:14px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:10px 15px;background:#f4efff;border-radius:16px;font-size:15px}
+.stakes b{min-width:min(100%,205px);flex:1}
+.stakes span{font-size:14px;font-weight:750;display:flex;gap:6px;align-items:center}
+.stakes strong{padding:5px 9px;border-radius:10px;background:#9af3c5;font:700 15px var(--title)}
+.stakes span+span strong{background:#ffabb8}
+.stakes+.clockControls,.decision+.clockControls,.stakes+.note{margin-top:16px}
+.lot{padding-bottom:12px;font-weight:800;color:#6743bf}
+.juryButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.juryButtons button{min-height:74px;font:700 21px var(--title);padding:12px 6px}
+.juryButtons svg{width:26px;height:26px}
+.juryNote{margin-top:16px}
+.decision{background:var(--lav);display:flex;gap:10px;justify-content:space-between;align-items:center;padding:20px;border:var(--line);border-radius:18px}
+.decision.believed{background:#a5f2c0}
+.decision.doubted{background:#ffc2cb}
+.decision h3{font-size:clamp(17px,2.1vw,25px)}
+.decision p{font-size:15px;margin-top:8px;font-weight:800}
+.decision span{margin-left:15px}
+.decision strong{flex:none;padding:9px 13px;background:#fff;box-shadow:2px 3px var(--ink);transform:rotate(5deg);font:800 clamp(22px,3vw,34px)/1.2 var(--title);border-radius:14px;border:var(--line)}
+.whoRanks{margin-top:24px;padding-top:20px;border-top:2px dashed #ded6ec;text-align:left}
+.whoRanks h3{display:flex;align-items:center;gap:8px;font-size:16px}
+.whoRanks h3 svg{fill:var(--yellow)}
+.whoRanks .note{font-size:14px;margin-top:12px}
+.rankGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr));gap:9px;margin-top:13px}
+.scoreChip{display:flex;align-items:center;gap:8px;background:#f3effc;font-size:15px;line-height:1.2;font-weight:800;border-radius:14px;padding:8px 11px;min-width:0}
+.scoreChip .avatar{width:30px}
+.scoreChip b{margin-left:auto;font:700 16px var(--title)}
+.scoreChip.leading{background:#ffe375}
+.allRanks{margin:12px 0 28px;padding-top:8px;border-top:0}
+.allRanks .rankGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){
+  .stakes{padding:12px;gap:10px 14px;font-size:14px}
+  .stakes b{flex-basis:100%}
+  .stakes span{font-size:13px}
+  .stakes strong{font-size:13px}
+  .juryButtons{gap:10px}
+  .juryButtons button{font-size:16px;gap:5px;min-height:61px}
+  .juryButtons svg{width:19px;height:19px}
+  .decision{padding:14px 12px}
+  .decision strong{font-size:20px;padding:8px}
+  .decision p{font-size:13px}
+  .decision span{margin-left:10px}
+  .whoRanks{margin-top:20px;padding-top:16px}
+  .rankGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .scoreChip{padding:7px;gap:6px;font-size:13px}
+  .scoreChip .avatar{width:23px}
+  .scoreChip b{font-size:14px}
+  .whoRanks .note{font-size:13px}
+  .whoQuestion.double .whoTags{display:flex;flex-direction:row;gap:6px;padding-right:60px}
+  .double .whoTags .tag,.doubleTag{font-size:12px}
+  .double img{width:61px}
+  .double .whoPrivacy{width:100%}
+}
+@media(max-width:370px){
+  .juryButtons button{font-size:14px}
+  .decision p{font-size:12px}
+  .decision span{margin-left:8px}
+  .whoQuestion.double .whoTags{padding-right:49px}
+  .double .whoTags .tag,.doubleTag{font-size:10px;padding:5px 7px}
+  .double img{width:52px}
+}

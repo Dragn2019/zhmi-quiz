@@ -9,6 +9,7 @@ shared/
 questions.json
 situations.json
 who.json
+spicy.json
 *.json.gz
 *.env
 *.env.*

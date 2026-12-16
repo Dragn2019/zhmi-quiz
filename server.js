@@ -6,7 +6,7 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { start, act, view } from './game.js';
 import { startBluff, actBluff, viewBluff } from './bluff.js';
-import { startWho, actWho, viewWho, tickWho, presenceWho } from './who.js';
+import { startWho, actWho, viewWho, tickWho, presenceWho, migrateWho } from './who.js';
 import { gunzipSync } from 'node:zlib';
 
 function loadSituations() {
@@ -22,8 +22,8 @@ function loadSituations() {
   throw new Error('BLUFF_PACK must contain 50 distinct prompts');
 }
 const prompts=loadSituations();
-function loadWhoQuestions() {
-  const blob=process.env.WHO_PACK;
+function loadWhoQuestions(key) {
+  const blob=process.env[key];
   if(!blob && process.env.NODE_ENV!=='production'){
     return Array.from({length:100},(_,i)=>({q:'Кто из нас? Вопрос '+(i+1),cat:i%4}));
   }
@@ -34,9 +34,10 @@ function loadWhoQuestions() {
       new Set(list.map(item=>item.q.trim())).size===100 &&
       [0,1,2,3].every(cat=>list.filter(item=>item.cat===cat).length===25))return list;
   }catch{}
-  throw new Error('WHO_PACK must have 100 unique questions in four groups of 25');
+  throw new Error(key+' must have 100 unique questions in four groups of 25');
 }
-const whoQuestions=loadWhoQuestions();
+const whoQuestions=loadWhoQuestions('WHO_PACK');
+const spicyQuestions=loadWhoQuestions('SPICY_PACK');
 const games=['quiz','bluff','who'];
 const minGuests=mode=>mode==='quiz'?1:2;
 
@@ -50,8 +51,9 @@ const ttl=48*3600*1000;
 const file=code=>join(dir,code+'.json');
 for (const name of fs.readdirSync(dir).filter(n=>/^\d{6}\.json$/.test(n))) {
   const r=JSON.parse(fs.readFileSync(join(dir,name)));
-  r.mode??='quiz'; r.count??=10; r.revealVotes??=false;
+  r.mode??='quiz'; r.count??=10; r.revealVotes??=false; r.spicy??=false;
   r.people.forEach(p=>p.online=false);
+  if(r.g?.mode==='who')migrateWho(r);
   rooms.set(r.code,r);
 }
 function cleanup(){
@@ -80,7 +82,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   const path=req.url.split('?')[0];
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)};
-  if(path==='/config') return send('application/json',JSON.stringify({pin:!!HOST_PIN,games,situations:prompts.length,whoQuestions:whoQuestions.length}));
+  if(path==='/config') return send('application/json',JSON.stringify({pin:!!HOST_PIN,games,situations:prompts.length,whoQuestions:whoQuestions.length,spicyQuestions:spicyQuestions.length}));
   const qr=/^\/qr\/(\d{6})$/.exec(path);
   if(qr){
     try {
@@ -114,7 +116,7 @@ function broadcast(r){
       continue;
     }
     send(ws,{type:'state',code:r.code,host:r.host,me:ws.id,token:person.token,step:r.step,limit:r.limit,
-      mode:r.mode,count:r.count,revealVotes:r.revealVotes,people:r.people.map(({token,...p})=>p),
+      mode:r.mode,count:r.count,revealVotes:r.revealVotes,spicy:r.spicy,people:r.people.map(({token,...p})=>p),
       g:r.g && (r.mode==='who'?viewWho(r,ws.id):r.mode==='bluff'?viewBluff(r,ws.id):view(r,ws.id)),
       undo:ws.id===r.host && !!r.undo});
   }
@@ -138,7 +140,7 @@ function enter(ws,msg){
     const limit=msg.limit??8;
     check(Number.isInteger(limit)&&limit>=1&&limit<=12,'Выберите от 1 до 12 игроков');
     const mode=games.includes(msg.mode)?msg.mode:'quiz';
-    r={code,people:[],limit:Math.max(minGuests(mode),limit),step:0,g:null,host:null,mode,count:10,revealVotes:false};
+    r={code,people:[],limit:Math.max(minGuests(mode),limit),step:0,g:null,host:null,mode,count:10,revealVotes:false,spicy:true};
   } else {
     if(typeof msg.code!=='string' || !rooms.has(msg.code)){
       misses.set(ws.ip,(misses.get(ws.ip)||0)+1);
@@ -177,7 +179,7 @@ function apply(ws,m){
       ws.code=null;ws.id=null;
       r.people.find(p=>p.id===id).online=[...live].some(c=>c.id===id);
     }
-    if(r.g?.phase==='nominate' && presenceWho(r))r.step++;
+    if(r.g?.mode==='who' && presenceWho(r))r.step++;
     save(r);broadcast(r);return;
   }
   check(m.step===r.step, m.type==='buzz'?'Вас опередили':'Ход уже изменился');
@@ -193,12 +195,16 @@ function apply(ws,m){
         check(r.mode==='who' && typeof m.revealVotes==='boolean');
         r.revealVotes=m.revealVotes;
         break;
+      case 'spicy':
+        check(r.mode==='who' && typeof m.spicy==='boolean');
+        r.spicy=m.spicy;
+        break;
       case 'rounds':
         check(r.mode==='bluff' && [5,10,15,25,50].includes(m.count));
         r.count=m.count;
         break;
       case 'start':
-        if(r.mode==='who')startWho(r,whoQuestions);
+        if(r.mode==='who')startWho(r,r.spicy?spicyQuestions:whoQuestions);
         else if(r.mode==='bluff')startBluff(r,r.count,prompts);
         else start(r,m.id);
         break;
@@ -212,8 +218,13 @@ function apply(ws,m){
     check(host && (m.type==='backLobby'||r.g.phase==='finished'));
     r.g=null;r.undo=null;r.step++;r.people.forEach(p=>p.score=0);
   } else if(r.mode==='who'){
-    actWho(r,id,m);
-    if(m.type!=='nominate'||r.g.phase!=='nominate')r.step++;
+    const now=Date.now(), phase=r.g.phase;
+    // Close timed ballots at the deadline, including between timer ticks.
+    if(tickWho(r,now))r.step++;
+    else {
+      actWho(r,id,m,now);
+      if(r.g.phase!==phase || !['nominate','judgeWho'].includes(m.type))r.step++;
+    }
   } else if(r.mode==='bluff'){
     actBluff(r,id,m);
     if(!['line','guess'].includes(m.type))r.step++;
@@ -262,7 +273,7 @@ wss.on('connection',(ws,req)=>{
     const r=rooms.get(ws.code),p=r?.people.find(p=>p.id===ws.id);
     if(p){
       p.online=false;r.time=Date.now();
-      if(r.g?.phase==='nominate' && presenceWho(r)){r.step++;save(r)}
+      if(r.g?.mode==='who' && presenceWho(r)){r.step++;save(r)}
       broadcast(r);
     }
   });
@@ -277,7 +288,7 @@ setInterval(()=>{
 setInterval(()=>{
   const now=Date.now();
   for(const r of rooms.values()){
-    if(r.g?.phase==='defend' && tickWho(r,now)){
+    if(r.g?.mode==='who' && tickWho(r,now)){
       r.step++;
       save(r);broadcast(r);
     }

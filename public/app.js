@@ -34,7 +34,9 @@ function sound(freq,duration=.12,delay=0){
 }
 function play(phase){
   if(room.g?.mode==='who'){
-    const notes={nominate:[587,784],defend:[392,523,659,784],finished:[523,659,784,1047,1319,1568]};
+    const points=room.g.verdict?.delta;
+    const notes={nominate:[587,784],runoff:[659,587,659],defend:[392,523,659,784],verdict:[784,988],
+      outcome:points>0?[523,784,1047]:points<0?[392,330,262]:[523,523],finished:[523,659,784,1047,1319,1568]};
     notes[phase]?.forEach((v,i)=>sound(v,.3,i*.09));
     return;
   }
@@ -103,9 +105,9 @@ function redraw(previous){
   if(changed){if(after)play(after);window.scrollTo(0,0)}
   if(dialog.open && dialog.dataset.kind && (changed || previous?.step!==room.step || previous?.host!==room.host))dialog.close();
   // A vote arriving between pointerdown and pointerup mustn't replace the tapped card.
-  if(!changed && after==='nominate' && previous.step===room.step && !room.g.mine &&
-    room.g.participants.includes(room.me) && room.people.every((p,i)=>p.online===previous.people[i].online)){
-    $('.whoLead .tag').textContent=room.g.voted.length+' из '+room.g.participants.length;
+  if(!changed && ['nominate','runoff','verdict'].includes(after) && previous.step===room.step && !room.g.mine &&
+    room.g.eligible.includes(room.me) && room.people.every((p,i)=>p.online===previous.people[i].online)){
+    $('.whoLead .tag').textContent=room.g.voted.length+' из '+room.g.eligible.length;
     const tally=$('[data-do="askTally"]');
     if(tally)tally.disabled=!room.g.voted.length;
     return;
@@ -228,6 +230,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='rounds')send('rounds',{count:+e.target.value});
   if(e.target.id==='disclosure')send('disclosure',{revealVotes:e.target.value==='open'});
+  if(e.target.id==='whoPack')send('spicy',{spicy:e.target.value==='spicy'});
   if(e.target.id==='capacity'){
     if(+e.target.value < room.people.length-1){
       toast('В комнате уже больше игроков');
@@ -298,7 +301,8 @@ document.addEventListener('click',e=>{
   const p=room.people.find(x=>x.id===id);
   switch(a){
     case 'mode':if(id!==room.mode)send('mode',{mode:id});return;
-    case 'askTally':return confirmAction('Показать итоги?','Не все успели выбрать. Учтём только принятые голоса и начнём обсуждение.','Показать','tally');
+    case 'judgeWho':return send(a,{believe:id==='yes'});
+    case 'askTally':return confirmAction('Закрыть голосование?','Не все успели выбрать. Учтём только принятые голоса.','Показать итог','tally');
     case 'askSkipWho':return confirmAction('Пропустить вопрос?',room.g.number===room.g.count?'Голоса за этот вопрос не учитываем. Переходим к наградам.':'Голоса за этот вопрос не учитываем. Переходим к следующему.','Пропустить','skipWho');
     case 'askEndWho':return confirmAction('Раздать награды?','Учтём голоса за все сыгранные вопросы, включая этот.','Раздать награды','endWho');
     case 'askLobby':return confirmAction('Вернуться в комнату?','Игра закончится, счёт обнулится. Все останутся в комнате, и ты сможешь выбрать игру.','В комнату','backLobby');
