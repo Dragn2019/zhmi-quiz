@@ -1,0 +1,12 @@
+node_modules/
+data/
+.env
+scratch/
+shared/
+*.zip
+.test-rooms-*/
+
+questions.json
+*.env
+*.env.*
+*.zip

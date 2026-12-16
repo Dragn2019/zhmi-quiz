@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 320" fill="none" stroke="#211d29" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <path id="star" d="M228 42Q238 22 251 43L284 99L348 103Q373 105 354 126L308 170L319 230Q325 258 300 246L238 217L181 249Q155 262 160 235L169 172L121 131Q101 113 128 108L196 98Z"/>
+  <clipPath id="crop"><use href="#star"/></clipPath>
+  <path id="boot" d="M0 0Q-11 0 -12 12L-17 42Q-20 58 -2 58H74Q88 57 86 43Q83 14 57 12Q46 10 34 17L31 5Q30 -1 18 0Z"/>
+  <g id="shoe">
+   <use href="#boot" fill="#9460ff"/>
+   <path d="M37 49Q38 14 67 15Q86 22 86 48" fill="#fffdf5"/>
+   <path d="M-17 41Q-5 47 30 47H86Q88 56 82 59Q63 64 -8 59Q-19 58 -17 41Z" fill="#fffdf5"/>
+   <path d="M21 21l14 -4m-9 13l15 -5" stroke-width="9"/>
+   <path d="M21 21l14 -4m-9 13l15 -5" stroke-width="4" stroke="white"/>
+   <path d="M-4 15l-2 14" stroke="white" stroke-width="4"/>
+  </g>
+  <path id="glint" d="M0 -19 Q1 -2 16 0 Q1 2 0 19 Q-3 2 -16 0Q-2 -3 0 -19Z"/>
+ </defs>
+ <!-- ground and confetti -->
+ <g fill="#d4c3ff" stroke="none"><ellipse cx="227" cy="299" rx="150" ry="11"/><ellipse cx="441" cy="290" rx="92" ry="11"/></g>
+ <g stroke-width="3.3">
+  <use href="#glint" transform="translate(28 122) rotate(9)" fill="#ffcb36"/>
+  <use href="#glint" transform="translate(369 58) rotate(8) scale(1.05)" fill="#a674ff"/>
+  <use href="#glint" transform="translate(137 282) scale(.7)" fill="#ff6c92"/>
+  <use href="#glint" transform="translate(534 116) scale(.72)" fill="#ffcb36"/>
+  <path d="M54 46l18 11-7 11-18-11z" fill="#ff6c92"/>
+  <path d="M423 31l9 5-11 22-9-5z" fill="#51d7a5"/>
+  <path d="M299 29l11 -7 9 14-10 7z" fill="#ff718e"/>
+  <path d="M14 219l22 -6 3 10-22 6z" fill="#a674ff"/>
+  <path d="M510 56q-25 -14 -22 5t-15 9q-13 -6 -11 10" stroke="#211d29" stroke-width="11"/>
+  <path d="M510 56q-25 -14 -22 5t-15 9q-13 -6 -11 10" stroke="#ffb330" stroke-width="5"/>
+  <path d="M104 82q-18 -3 -12 10t-8 9" stroke-width="10"/>
+  <path d="M104 82q-18 -3 -12 10t-8 9" stroke="#55d5b9" stroke-width="4"/>
+ </g>
+ <!-- buzzer -->
+ <path d="M368 251V271C368 301 515 301 515 271V251" fill="#211d29"/>
+ <path d="M369 252V265C369 294 514 294 514 265V252" fill="#8952f5"/>
+ <ellipse cx="441" cy="252" rx="73" ry="23" fill="#c6a9ff"/>
+ <path d="M386 247C386 194 497 194 497 247C497 270 386 270 386 247Z" fill="#ff405a"/>
+ <path d="M388 246C393 205 483 205 490 245Q460 258 388 246" fill="#ff6878" stroke="none"/>
+ <path d="M401 238Q406 232 415 231" stroke="white" stroke-width="5"/>
+ <!-- legs -->
+ <path d="M200 205Q170 254 126 242M262 209Q270 237 261 272" stroke-width="20"/>
+ <use href="#shoe" transform="translate(141 225) rotate(106) scale(.88)"/>
+ <use href="#shoe" transform="translate(241 250) rotate(-5)"/>
+ <path d="M318 139Q373 114 405 167M168 151Q111 107 83 153" stroke-width="16"/>
+ <!-- body -->
+ <g transform="rotate(-9 238 145)">
+  <use href="#star" transform="translate(-2 5)" fill="#211d29"/>
+  <use href="#star" fill="#ffda3b"/>
+  <path d="M148 245Q253 199 233 200Q304 208 355 101L384 110L328 275L127 275Z" fill="#ffb52e" stroke="none" clip-path="url(#crop)"/>
+  <path d="M136 120l42 -6m54 -55l-16 29" stroke="#fff9cd" stroke-width="7"/>
+  <use href="#star"/>
+  <!-- eyes -->
+  <g fill="#211d29" stroke="none">
+   <path d="M245 125C243 85 215 96 219 130C223 162 245 161 245 136L233 130Z"/>
+   <path d="M292 124C290 85 263 94 266 129C269 159 293 158 292 134L280 128Z"/>
+   <ellipse cx="206" cy="156" rx="14" ry="8" fill="#ff8372"/>
+   <ellipse cx="302" cy="152" rx="12" ry="8" fill="#ff8372"/>
+  </g>
+  <path d="M229 163Q264 177 286 158C284 201 239 214 229 163Z" fill="#211d29"/>
+  <path d="M244 186Q261 174 276 185Q260 205 244 186Z" stroke="none" fill="#ff748d"/>
+  <path d="M222 167q2 -8 11 -9m47 -3q8 -1 10 6" stroke-width="3.6"/>
+ </g>
+ <!-- party hat -->
+ <path d="M167 102L149 20L237 69Q223 96 167 102Z" fill="#9760ff"/>
+ <path d="M156 54L186 41L208 53L161 74Z" fill="#ff99ce" stroke-width="3.5"/>
+ <path d="M162 97Q204 89 230 65Q238 59 243 69Q243 81 211 96T165 110Q157 107 162 97Z" fill="#fffdf6"/>
+ <circle cx="149" cy="21" r="13" fill="#ff718e"/>
+ <!-- back fist -->
+ <g transform="translate(67 142) rotate(8)">
+  <rect x="-7" y="-10" width="44" height="17" rx="8" fill="white"/>
+  <path d="M-5 6Q-23 11 -20 36Q-18 51 -2 48Q6 58 16 50Q26 57 33 46Q49 34 35 15Q32 8 25 6Z" fill="#fffdf6"/>
+  <path d="M-3 48L-5 36M16 50L14 38M34 46L31 37M-8 11Q9 2 18 15Q22 26 7 28L-4 29" stroke-width="3.6"/>
+ </g>
+ <!-- slamming glove -->
+ <g transform="translate(390 160) rotate(-12)">
+  <rect x="-5" y="-7" width="48" height="19" rx="10" fill="#fffdf6"/>
+  <path d="M2 9Q-14 17 -16 39Q-19 57 -9 63Q0 68 8 54Q19 70 40 70Q53 79 64 71Q82 75 84 63Q100 56 86 37Q65 13 34 10Z" fill="#fffef9"/>
+  <path d="M8 54Q5 47 8 39M41 70Q33 62 32 50M64 71Q53 61 52 47M84 63Q74 55 71 42" stroke-width="3.8"/>
+ </g>
+ <path d="M466 144l15 -32M486 166l31 -16M503 192l28 3M132 171l-5 15M147 174l-4 12M351 172l12 24" stroke-width="5"/>
+</svg>

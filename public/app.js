@@ -1,0 +1,254 @@
+import {icon,ava,esc,button as btn,names,rules,disabled} from './ui.js';
+import {renderRoom,manage} from './room.js';
+
+const $=s=>document.querySelector(s), root=$('#root'), dialog=$('#dialog');
+const read=(key,scope=localStorage)=>{try{return JSON.parse(scope.getItem(key))}catch{return null}};
+function store(key,obj,scope=localStorage){try{scope.setItem(key,JSON.stringify(obj))}catch{}}
+let room=null, ws, pin=false, muted=!!read('mute'), ctx, reconnect, wait=500, notifyTimer;
+let invite=new URL(location.href).searchParams.get('room');
+const draft={name:read('name')||'',code:/^\d{6}$/.test(invite)?invite:'',avatar:read('avatar')||0,limit:8,mode:'join'};
+let session=read('seat',sessionStorage);
+if(invite && session?.code!==invite)session=null;
+const remember=()=>read('last');
+const choose=(v,limit)=>Math.max(1,Math.min(limit,v));
+function toast(message){
+  const t=$('#toast');t.textContent=message;t.hidden=false;
+  clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>t.hidden=true,3200);
+}
+function displaySound(){
+  const b=$('#sound');
+  b.innerHTML=icon(muted?'mute':'audio');
+  b.title=muted?'Включить звук':'Выключить звук';
+  b.setAttribute('aria-label',b.title);
+}
+function sound(freq,duration=.12,delay=0){
+  if(!ctx||muted)return;
+  const osc=ctx.createOscillator(), vol=ctx.createGain(), now=ctx.currentTime+delay;
+  osc.frequency.value=freq;osc.type='sine';
+  vol.gain.setValueAtTime(.09,now);vol.gain.exponentialRampToValueAtTime(.001,now+duration);
+  osc.connect(vol);vol.connect(ctx.destination);osc.start(now);osc.stop(now+duration);
+}
+function play(phase){
+  if(phase==='open'){sound(750);sound(990,.16,.08)}
+  if(phase==='answer')sound(420,.25);
+  if(['cat','auction','finished','bet'].includes(phase)) [523,659,784,1047].forEach((v,i)=>sound(v,.4,i*.1));
+  if(phase==='reveal')sound(room.g.current.winner?880:215,.3);
+}
+function unlock(){
+  if(!muted && window.AudioContext){
+    ctx??=new AudioContext();
+    if(ctx.state==='suspended')ctx.resume();
+  }
+}
+function modal(markup,kind=''){
+  dialog.innerHTML=btn('cancel',icon('close'),'circle x','aria-label="Закрыть"')+markup;
+  dialog.dataset.kind=kind;
+  dialog.showModal();dialog.scrollTop=0;
+}
+function confirmAction(title,text,label,action,cls='primary'){
+  modal('<h2>'+title+'</h2><p>'+text+'</p><div class="row">'+btn('cancel','Отмена')+btn(action,label,cls)+'</div>','confirm');
+}
+function home(){
+  const create=draft.mode==='create';
+  $('#exit').hidden=true;
+  const last=remember();
+  root.className='home';
+  root.innerHTML=`
+    <section class="intro">
+      <div class="badge">${icon('cake')} Квиз на день рождения</div>
+      <h1>Кто знает<br>меня <span>лучше?</span></h1>
+      <img class="star" src="/star.svg" alt="">
+    </section>
+    <section class="card entry">
+      <div class="tabs">
+        ${btn('joinTab',icon('login')+'Войти в игру',create?'':'selected','aria-pressed="'+!create+'"')}
+        ${btn('createTab',icon('plus')+'Создать игру',create?'selected':'','aria-pressed="'+create+'"')}
+      </div>
+      <form id="enter">
+        <fieldset><legend>Выбери аватар</legend>
+          <div class="avatars">${names.map((n,i)=>`<label class="choice" title="${n}"><input type="radio" name="avatar" aria-label="${n}" value="${i}" ${draft.avatar===i?'checked':''}>${ava(i)}<b>${icon('check')}</b></label>`).join('')}</div>
+        </fieldset>
+        <label>${create?'Имя ведущего':'Твоё имя'}<span class="input">${icon('user')}<input id="name" name="name" placeholder="Введи имя" maxlength="20" required autocomplete="nickname" value="${esc(draft.name)}"></span></label>
+        ${create?`<label>Сколько мест для игроков?<span class="counter">${btn('less',icon('minus'),'','aria-label="Меньше"')}<output id="lim">${draft.limit}</output>${btn('more',icon('plus'),'','aria-label="Больше"')}</span></label>
+        ${pin?`<label>Пароль ведущего<span class="input">${icon('lock')}<input name="pin" type="password" placeholder="Введи пароль" required autocomplete="current-password"></span></label>`:''}`
+        :`<label>Код комнаты<span class="input">${icon('hash')}<input id="code" name="code" inputmode="numeric" placeholder="6 цифр от ведущего" required autocomplete="off" value="${draft.code}"></span></label>`}
+        <button class="primary large" type="submit">${create?'Создать комнату':'Войти в комнату'} ${icon('arrow')}</button>
+      </form>
+      ${last && !create && (!invite||invite===last.code)?btn('return','Вернуться как '+esc(last.name)+' · '+last.code,'plain return'):''}
+    </section>`;
+}
+function redraw(previous){
+  $('#exit').hidden=false;
+  const before=previous?.g?.phase, after=room.g?.phase, changed=before!==after;
+  if(changed && after){play(after);window.scrollTo(0,0)}
+  if(dialog.open && dialog.dataset.kind && (changed || previous?.step!==room.step || previous?.host!==room.host))dialog.close();
+  // Other players can finish or disconnect while a wager or final answer is being typed.
+  const field=!changed && root.querySelector('#amount, #text');
+  const focused=field && document.activeElement===field;
+  const first=$('#first')?.value;
+  root.className='inside';
+  root.innerHTML=renderRoom(room,first);
+  if(field){
+    const target=document.getElementById(field.id);
+    if(!target)return;
+    target.value=field.value;
+    if(focused){
+      target.focus({preventScroll:true});
+      if(field.selectionStart!=null)target.setSelectionRange(field.selectionStart,field.selectionEnd);
+    }
+  }
+}
+function send(type,props={}){
+  if(ws?.readyState!==1){toast('Ждём подключения к серверу');connect();return}
+  ws.send(JSON.stringify({type,step:room?.step,...props}));
+}
+function clearSeat(forget=true){
+  if(forget && session?.token===remember()?.token)store('last',null);
+  store('seat',null,sessionStorage);room=null;session=null;
+  dialog.close();root.inert=false;$('#net').hidden=true;history.replaceState(null,'','/');draft.code='';invite=null;draft.mode='join';home();
+}
+function update(event){
+  const m=JSON.parse(event.data);
+  if(m.type==='error'){
+    if(dialog.open)dialog.close();
+    if(m.action==='resume')clearSeat();
+    toast(m.message);return;
+  }
+  if(m.type==='removed'||m.type==='left'){clearSeat(m.type==='removed');return}
+  if(m.type!=='state')return;
+  const previous=room;
+  room=m;
+  const me=m.people.find(p=>p.id===m.me);
+  if(!previous){
+    session={code:m.code,token:m.token,name:me.name};
+    store('seat',session,sessionStorage);store('last',session);
+    history.replaceState(null,'','/?room='+m.code);
+    store('name',me.name);store('avatar',me.avatar);
+  }
+  $('#net').hidden=true;root.inert=false;
+  redraw(previous);
+}
+function connect(){
+  if(ws?.readyState===0||ws?.readyState===1)return;
+  clearTimeout(reconnect);
+  const channel=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  channel.onopen=()=>{
+    wait=500;
+    if(session)send('resume',session);
+    else {$('#net').hidden=true;root.inert=false}
+  };
+  channel.onmessage=event=>{
+    if(channel!==ws)return;
+    clearTimeout(probeTimer);
+    update(event);
+  };
+  channel.onclose=()=>{
+    if(channel!==ws)return;
+    $('#net').hidden=false;$('#net').textContent='Восстанавливаем соединение…';
+    root.inert=!!room;
+    reconnect=setTimeout(connect,wait);wait=Math.min(wait*1.6,5000);
+  };
+}
+let probeTimer;
+function checkConnection(){
+  if(!room || ws?.readyState!==1)return connect();
+  const channel=ws;
+  clearTimeout(probeTimer);
+  probeTimer=setTimeout(()=>{
+    if(channel===ws){
+      channel.close();connect();
+    }
+  },4000);
+  send('ping');
+}
+window.addEventListener('online',checkConnection);
+window.addEventListener('pageshow',connect);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnection()});
+document.addEventListener('input',e=>{
+  const field=e.target;
+  if(field.name==='name')draft.name=field.value;
+  if(field.name==='code')draft.code=field.value=field.value.replace(/\D/g,'').slice(0,6);
+  if(field.name==='avatar')draft.avatar=+field.value;
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='capacity'){
+    if(+e.target.value < room.people.length-1){
+      toast('В комнате уже больше игроков');
+      e.target.value=room.limit;
+    }else send('limit',{limit:+e.target.value});
+  }
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();unlock();
+  const data=Object.fromEntries(new FormData(e.target));
+  if(e.target.getAttribute('id')==='enter'){
+    if(!data.name.trim())return toast('Введи имя');
+    if(draft.mode==='join'&&data.code.length!==6)return toast('В коде комнаты 6 цифр');
+    send(draft.mode,{...data,avatar:+data.avatar,limit:draft.limit});
+  }else if(e.target.getAttribute('id')==='start')send('start',{id:data.id});
+  else if(e.target.getAttribute('id')==='submit')send('submit',{text:data.text});
+  else if(e.target.getAttribute('id')==='fix'){send('score',{id:data.id,amount:+data.amount});dialog.close()}
+  else send(e.target.id,{amount:+data.amount});
+});
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);toast('Скопировано!')}
+  catch{modal('<h2>Скопируй вручную</h2><input readonly id="manual">');$('#manual').value=text;$('#manual').select()}
+}
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space' && !dialog.open && !e.repeat && $('[data-do="buzz"]:enabled') && !e.target.matches('button,input,textarea,select')){
+    e.preventDefault();send('buzz');
+  }
+});
+document.addEventListener('click',e=>{
+  unlock();
+  const b=e.target.closest('[data-do]');
+  if(!b)return;
+  const [a,id,arg]=b.dataset.do.split(':');
+  if(a==='cancel'){dialog.close();return}
+  if(dialog.open && dialog.contains(b))dialog.close();
+  if(a==='rules')return modal(rules+btn('cancel','Понятно','primary large'));
+  if(a==='sound'){muted=!muted;store('mute',muted);displaySound();unlock();sound(750);return}
+  if(a==='return' && remember()){
+    session=remember();
+    if(ws?.readyState===1)send('resume',session);
+    else connect();
+    return;
+  }
+  if(a==='joinTab'||a==='createTab'){
+    draft.mode=a==='joinTab'?'join':'create';home();return;
+  }
+  if(a==='less'||a==='more'){
+    draft.limit=choose(draft.limit+(a==='less'?-1:1),12);$('#lim').value=draft.limit;return;
+  }
+  if(!room)return;
+  const p=room.people.find(x=>x.id===id);
+  switch(a){
+    case 'exit':return confirmAction('Выйти из комнаты?',room.g||room.me===room.host?'С этого устройства можно будет вернуться в игру.':'Твоё место освободится для другого игрока.','Выйти','leave');
+    case 'link':return copy(location.origin+'/?room='+room.code);
+    case 'copy':return copy(room.code);
+    case 'qr':return modal('<h2>Код '+room.code+'</h2><img class="qr" src="/qr/'+room.code+'" alt="QR-код комнаты">'+btn('link',icon('link')+'Скопировать ссылку','primary large'));
+    case 'member':return modal('<h2>'+esc(p.name)+'</h2><div class="stack">'+btn('askTransfer:'+id,icon('crown')+'Назначить ведущим','',disabled(!p.online))+btn('askKick:'+id,'Удалить из комнаты','negative')+'</div>','member');
+    case 'askKick':return confirmAction('Удалить игрока?',esc(p.name)+' покинет комнату.','Удалить','kick:'+id,'negative');
+    case 'askTransfer':return confirmAction('Передать роль?',esc(p.name)+' получит управление игрой. Ты станешь игроком.','Передать','transfer:'+id);
+    case 'manage':return modal(manage(room),'manage');
+    case 'fix':return modal('<h2>Исправить счёт</h2><form id="fix" class="stack"><label>'+esc(p.name)+'<input type="number" name="amount" min="-100000" max="100000" value="'+p.score+'" required></label><input type="hidden" name="id" value="'+id+'"><button class="primary">Сохранить</button></form>','fix');
+    case 'askAdvance':return confirmAction(room.g.round?'Перейти к финалу?':'Начать второй раунд?','Оставшиеся вопросы раунда будут пропущены.','Продолжить','advance');
+    case 'askClose':return confirmAction('Раскрыть ответ?','Вопрос закроется без дополнительных баллов.','Раскрыть','close');
+    case 'askWrite':return confirmAction('Завершить ставки?','Тем, кто не успел, будет назначена ставка 1 балл.','Открыть вопрос','write');
+    case 'askJudge':return confirmAction('Закрыть приём ответов?','Кто не ответил, потеряет свою ставку.','Закрыть приём','judge');
+    case 'askRestart':return confirmAction('Сыграть заново?','Счёт обнулится. Вопросы останутся прежними.','В комнату','restart');
+    case 'grade':return send(a,{correct:id==='yes'});
+    case 'mark':return send(a,{id,correct:arg==='yes'});
+    case 'price':return send(a,{amount:+id});
+    case 'pick':return send(a,{row:+id,col:+arg});
+    case 'all':{
+      const field=$('#amount');field.value=field.max;return;
+    }
+    default:send(a,{id});
+  }
+});
+$('#exit').innerHTML=icon('exit');
+$('#rules').innerHTML=icon('help')+'<span>Как играть</span>';
+$('#rules').setAttribute('aria-label','Как играть');
+displaySound();home();connect();
+fetch('/config').then(r=>r.json()).then(data=>{pin=data.pin;if(!room&&draft.mode==='create')home()}).catch(()=>{});

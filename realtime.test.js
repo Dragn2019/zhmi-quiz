@@ -1,0 +1,216 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { spawn } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { WebSocket } from 'ws';
+
+// Use the production HTTP + WS entry point and independent sessions, including after a restart.
+async function fixture(t) {
+  const probe = createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const dir = mkdtempSync('.test-rooms-');
+  const url = 'http://127.0.0.1:' + port;
+  const peers = [];
+  let proc;
+  async function stop() {
+    for (const p of peers) p.socket?.terminate();
+    if (proc && proc.exitCode === null && !proc.signalCode) {
+      const done = once(proc, 'exit');
+      proc.kill();
+      await done;
+    }
+  }
+  t.after(async () => {
+    await stop();
+    rmSync(dir, {recursive: true, force: true});
+  });
+  async function run() {
+    proc = spawn(process.execPath, ['server.js'], {
+      env: {...process.env, NODE_ENV:'test', QUIZ_PACK:'', PORT: String(port), HOST_PIN: '1234', DATA_DIR: dir, PUBLIC_ORIGIN: url},
+      stdio: ['ignore', 'ignore', 'inherit']
+    });
+    for (let i = 0; i < 100; i++) {
+      if (proc.exitCode !== null) throw Error('Test server exited during startup');
+      try {
+        await fetch(url);
+        return;
+      } catch {
+        await sleep(40);
+      }
+    }
+    throw Error('Test server did not start');
+  }
+  class Peer {
+    get id() { return this.state.me; }
+    get game() { return this.state.g; }
+    score(id) { return this.state.people.find(p => p.id === id).score; }
+    async connect() {
+      const ws = this.socket = new WebSocket(url.replace('http:', 'ws:') + '/ws', {origin: url});
+      ws.on('message', data => {
+        const msg = JSON.parse(data);
+        if (msg.type === 'state') {
+          this.state = msg;
+          ws.emit('update');
+        }
+        if (msg.type === 'error') ws.emit('denied', msg.message);
+      });
+      await once(ws, 'open');
+    }
+    send(type, fields) {
+      this.socket.send(JSON.stringify({type, step: this.state?.step, ...fields}));
+    }
+    async denied(type, fields) {
+      const wait = once(this.socket, 'denied', {signal: AbortSignal.timeout(3000)});
+      this.send(type, fields);
+      assert.ok((await wait)[0]);
+    }
+    async wait(matches) {
+      const signal = AbortSignal.timeout(3000);
+      while (!this.state || !matches(this.state)) await once(this.socket, 'update', {signal});
+    }
+  }
+  async function peer() {
+    const p = new Peer();
+    await p.connect();
+    peers.push(p);
+    return p;
+  }
+  async function restart() {
+    await stop();
+    await run();
+    for (const p of peers) {
+      const {code, token, me} = p.state;
+      p.state = null;
+      await p.connect();
+      p.send('resume', {code, token});
+      await p.wait(s => s.me === me);
+    }
+  }
+  await run();
+  return {url, peer, restart, all: predicate => Promise.all(peers.map(p => p.wait(predicate)))};
+}
+
+test('real rooms: role transfer, competing buzzers, restart, secret wagers and answers', async t => {
+  const {url, peer, restart, all} = await fixture(t);
+  const phase = name => all(s => s.g?.phase === name);
+  for (const path of ['/questions.json', '/server.js']) {
+    const res = await fetch(url + path);
+    assert.doesNotMatch(await res.text(), /QUIZ_PACK|HOST_PIN/);
+  }
+  const a = await peer();
+  const settings = {name: 'Player A', avatar: 0, limit: 1};
+  await a.denied('create', {...settings, pin: '4321'});
+  a.send('create', {...settings, pin: '1234'});
+  await a.wait(s => !!s.code);
+  const {code} = a.state;
+  assert.match(await (await fetch(url + '/qr/' + code)).text(), /<svg/);
+  const h = await peer();
+  h.send('join', {name: 'Player B', avatar: 1, code});
+  await all(s => s.people.length === 2);
+  const b = await peer();
+  await b.denied('resume', {code, token: 'invalid'});
+  await b.denied('join', {name: 'Player C', avatar: 2, code});
+  a.send('limit', {limit: 8});
+  await a.wait(s => s.limit === 8);
+  b.send('join', {name: 'Player C', avatar: 2, code});
+  await all(s => s.people.length === 3);
+  assert.ok(!JSON.stringify(b.state).includes(a.state.token));
+  a.send('transfer', {id: h.id});
+  await all(s => s.host === h.id);
+  await a.denied('start', {id: a.id});
+  h.send('start', {id: a.id});
+  await phase('board');
+  await b.denied('pick', {row: 0, col: 0});
+  a.send('pick', {row: 0, col: 0});
+  await phase('read');
+  const answer = h.game.current.a;
+  assert.ok(answer);
+  for (const p of [a, b]) assert.ok(!JSON.stringify(p.state).includes(answer));
+  await b.denied('buzz');
+  h.send('open');
+  await phase('open');
+  const buzzStep = h.state.step;
+
+  // Arrival order is deliberately unspecified. Everyone must see exactly one respondent.
+  a.send('buzz');
+  b.send('buzz');
+  await phase('answer');
+  const [first, second] = h.game.current.player === a.id ? [a, b] : [b, a];
+  for (const p of [h, a, b]) assert.equal(p.game.current.player, first.id);
+  h.send('grade', {correct: false});
+  await phase('open');
+  assert.equal(first.score(first.id), -100);
+  // A delayed packet from the first buzz window must not claim the reopened one.
+  await second.denied('buzz', {step: buzzStep});
+  await first.denied('buzz');
+  second.send('buzz');
+  await phase('answer');
+  assert.equal(h.game.current.player, second.id);
+  h.send('grade', {correct: true});
+  await phase('reveal');
+  assert.equal(second.game.current.a, answer);
+  h.send('undo');
+  await phase('answer');
+  assert.equal(second.score(second.id), 0);
+  h.send('grade', {correct: true});
+  await phase('reveal');
+  h.send('next');
+  await phase('board');
+  second.send('pick', {row: 1, col: 3});
+  await phase('cat');
+  second.send('give', {id: first.id});
+  await phase('price');
+
+  await restart();
+  await all(s => s.people.every(p => p.online));
+  assert.equal(first.game.phase, 'price');
+  assert.equal(first.game.current.q, null);
+  assert.equal(first.state.host, h.id);
+  assert.equal(h.score(second.id), 100);
+  first.send('price', {amount: 500});
+  await phase('answer');
+  h.send('grade', {correct: true});
+  await phase('reveal');
+  assert.equal(second.score(first.id), 400);
+  h.send('next');
+  await phase('board');
+  h.send('advance');
+  await all(s => s.g.round === 1);
+  h.send('advance');
+  await phase('bet');
+  assert.equal(first.game.final.q, null);
+  first.send('bet', {amount: 187});
+  second.send('bet', {amount: 39});
+  await all(s => s.g.final.entries.every(e => e.betSent));
+  assert.ok(h.game.final.entries.every(e => e.bet === null));
+  assert.equal(first.game.final.entries.find(e => e.id === second.id).bet, null);
+  h.send('write');
+  await phase('write');
+  first.send('submit', {text: 'Answer A'});
+  second.send('submit', {text: 'Answer B'});
+  await all(s => s.g.final.entries.every(e => e.answerSent));
+  assert.ok(!JSON.stringify(first.state).includes('Answer B'));
+  assert.ok(!JSON.stringify(h.state).includes('Answer A'));
+  h.send('judge');
+  await phase('judge');
+  assert.equal(h.game.final.entries.find(e => e.id === first.id).answer, 'Answer A');
+  assert.equal(second.game.final.a, null);
+  for (const p of [first, second]) {
+    h.send('mark', {id: p.id, correct: p === first});
+    await h.wait(s => s.g.final.entries.find(e => e.id === p.id).correct !== null);
+  }
+  h.send('finish');
+  await phase('finished');
+  for (const p of [first, second, h]) {
+    assert.equal(p.score(first.id), 587);
+    assert.equal(p.score(second.id), 61);
+    assert.ok(p.game.final.a);
+  }
+  h.send('restart');
+  await all(s => s.g === null && s.people.every(p => p.score === 0));
+});

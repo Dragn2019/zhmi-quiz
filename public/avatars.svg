@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="64" viewBox="0 0 512 64" fill="#211D29" stroke="#211D29" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <g id="eyes" stroke="none">
+      <ellipse rx="2.9" ry="4.3"/>
+      <circle cx=".8" cy="-1.7" r=".95" fill="#fff"/>
+    </g>
+    <g id="grin">
+      <path d="M-9-3Q0-1 9-3C9 10-9 10-9-3Z" stroke-width="2.2"/>
+      <path d="M-5 2Q0-1 5 2Q0 8-5 2" fill="#ff798c" stroke="none"/>
+    </g>
+    <g id="cheek" stroke="none">
+      <ellipse rx="4" ry="2.5" fill="#ff7c84"/>
+    </g>
+  </defs>
+
+  <!-- Кот -->
+  <g>
+    <path d="M0 0H64V64H0Z" fill="#c6afff" stroke="none"/>
+    <path d="M10 28L11 12Q11 8 15 10L25 17Q32 15 39 17L49 10Q53 8 53 12L54 28C65 50 46 56 32 56S-1 50 10 28Z" fill="#ffab46"/>
+    <path d="M14.5 24L15 15L21 19ZM49.5 24L49 15L43 19Z" fill="#ff6d73" stroke="none"/>
+    <path d="M26 18L27 22M32 17V23M38 18L37 22M9 34L14 36M55 34L50 36" stroke-width="3"/>
+    <path d="M32 39C22 33 16 44 21 49C26 54 38 54 43 49C48 44 42 33 32 39Z" fill="#fff1d2" stroke="none"/>
+    <use href="#eyes" x="22" y="33"/>
+    <use href="#eyes" x="42" y="33"/>
+    <path d="M30 39H34L32 41ZM26 43Q29 47 32 42Q35 47 38 43" fill="none" stroke-width="2.2"/>
+    <path d="M5 41H14M7 47L15 45M59 41H50M57 47L49 45" stroke-width="2.1"/>
+  </g>
+
+  <!-- Привидение -->
+  <g transform="translate(64)">
+    <path d="M0 0H64V64H0Z" fill="#ffdf68" stroke="none"/>
+    <path d="M12 30C12 1 52 1 52 30Q52 42 57 47C60 55 49 56 44 52Q40 51 37 55Q30 62 25 55Q22 51 17 53C6 57 4 49 8 45Q12 41 12 30Z" fill="#a986ff"/>
+    <path d="M19 19Q22 14 29 14" stroke="#e8d8ff" fill="none" stroke-width="3.5"/>
+    <g transform="rotate(-5 32 29)">
+      <path d="M8 24H30Q30 37 20 37Q10 37 8 24ZM34 24H55Q54 37 44 37Q34 37 34 24ZM29 26H35"/>
+      <path d="M14 30L17 27M18 33L24 27M39 30L42 27M43 33L49 27" stroke="#fff" stroke-width="2.1"/>
+      <path d="M28 42V45C28 52 36 52 36 45V42" fill="#ff698f" stroke-width="2"/>
+      <path d="M25 40Q32 44 39 40" fill="none" stroke-width="2.2"/>
+    </g>
+  </g>
+
+  <!-- Смайлик -->
+  <g transform="translate(128)">
+    <path d="M0 0H64V64H0Z" fill="#ff9e7a" stroke="none"/>
+    <g transform="rotate(-12 32 32)">
+      <circle cx="32" cy="32" r="24.5" fill="#ffdf44"/>
+      <path d="M16 23Q19 17 25 15" stroke="#fff7ac" stroke-width="3.5" fill="none"/>
+      <ellipse cx="25" cy="27.5" rx="3.6" ry="7.5" stroke="none"/>
+      <path d="M34 30Q38 22 44 28" stroke-width="3.6" fill="none"/>
+      <use href="#cheek" x="16" y="34"/>
+      <use href="#cheek" x="48" y="34"/>
+      <path d="M17 37Q32 46 47 37C44 55 20 55 17 37Z"/>
+      <path d="M25 47Q32 43 39 47Q32 52 25 47" fill="#ff8488" stroke="none"/>
+      <path d="M15 39L19 35M45 35L49 39" stroke-width="2.2"/>
+    </g>
+  </g>
+
+  <!-- Лягушка -->
+  <g transform="translate(192)">
+    <path d="M0 0H64V64H0Z" fill="#a7eaff" stroke="none"/>
+    <path d="M10 29C5 12 25 6 30 18H34C39 6 59 12 54 29C67 42 53 55 32 55C11 55-3 42 10 29Z" fill="#80df67"/>
+    <circle cx="20" cy="23" r="8" fill="#fff" stroke-width="2.2"/>
+    <circle cx="44" cy="23" r="8" fill="#fff" stroke-width="2.2"/>
+    <circle cx="21" cy="24" r="3.6" stroke="none"/>
+    <circle cx="43" cy="24" r="3.6" stroke="none"/>
+    <path d="M15 48Q32 53 49 48Q32 59 15 48" fill="#dcff9d" stroke="none"/>
+    <use href="#cheek" x="14" y="37"/>
+    <use href="#cheek" x="50" y="37"/>
+    <path d="M30 32H30.1M34 32H34.1" stroke-width="1.85"/>
+    <use href="#grin" x="32" y="40"/>
+  </g>
+
+  <!-- Пёс -->
+  <g transform="translate(256)">
+    <path d="M0 0H64V64H0Z" fill="#ffd7a3" stroke="none"/>
+    <path d="M10 38Q11 10 32 10Q53 10 54 38C56 62 8 62 10 38Z" fill="#8bcaff"/>
+    <path d="M21 15C17 12 11 15 6 24S5 42 11 40C17 38 15 26 21 15ZM43 15C47 12 53 15 58 24S59 42 53 40C47 38 49 26 43 15Z" fill="#507be1"/>
+    <ellipse cx="41" cy="29" rx="7" ry="8" fill="#507be1" stroke="none"/>
+    <use href="#eyes" x="23" y="29"/>
+    <use href="#eyes" x="41" y="29"/>
+    <ellipse cx="32" cy="42" rx="13" ry="10" fill="#fffae7" stroke="none"/>
+    <path d="M27 44V48C27 56 37 56 37 48V44" fill="#ff7f9a" stroke-width="2.2"/>
+    <path d="M24 42Q27 47 32 42Q37 47 40 42M32 42V39" fill="none" stroke-width="2.2"/>
+    <path d="M27 36C27 33 37 33 37 36Q32 44 27 36" stroke-width="1.8"/>
+  </g>
+
+  <!-- Сердце -->
+  <g transform="translate(320)">
+    <path d="M0 0H64V64H0Z" fill="#ffbdda" stroke="none"/>
+    <path d="M32 17C17 0-5 20 12 40Q21 50 29 55Q32 57 35 55Q45 48 52 40C69 20 47 0 32 17Z" fill="#ff5364"/>
+    <path d="M13 24Q14 18 20 17" stroke="#ffdad7" stroke-width="3.5" fill="none"/>
+    <path d="M18 31Q22 22 26 31M38 31Q42 22 46 31" fill="none" stroke-width="3.2"/>
+    <use href="#cheek" x="18" y="36"/>
+    <use href="#cheek" x="46" y="36"/>
+    <use href="#grin" x="32" y="38"/>
+  </g>
+
+  <!-- Медведь -->
+  <g transform="translate(384)">
+    <path d="M0 0H64V64H0Z" fill="#85e5cf" stroke="none"/>
+    <circle cx="16" cy="18" r="9" fill="#c58b5e"/>
+    <circle cx="48" cy="18" r="9" fill="#c58b5e"/>
+    <circle cx="16" cy="18" r="4" fill="#824830" stroke="none"/>
+    <circle cx="48" cy="18" r="4" fill="#824830" stroke="none"/>
+    <path d="M9 37Q9 14 32 14Q55 14 55 37C55 63 9 63 9 37Z" fill="#d39a67"/>
+    <use href="#eyes" x="22" y="32"/>
+    <use href="#eyes" x="42" y="32"/>
+    <ellipse cx="32" cy="42" rx="11" ry="9.5" fill="#ffe1b3" stroke="none"/>
+    <ellipse cx="32" cy="37" rx="4.5" ry="3" stroke="none"/>
+    <path d="M32 39V42M27 45L32 42L37 45M18 25L22 23M42 23L46 25" stroke-width="2.2"/>
+    <path d="M16 38L14 41M19 38L17 41M47 38L45 41M50 38L48 41" stroke="#fc8a72" stroke-width="2.1"/>
+  </g>
+
+  <!-- Заяц -->
+  <g transform="translate(448)">
+    <path d="M0 0H64V64H0Z" fill="#c6bafa" stroke="none"/>
+    <path d="M17 25C3 2 23-5 28 21H36C41-5 61 2 47 25C61 36 58 56 32 56S3 36 17 25Z" fill="#fff8ef"/>
+    <path d="M17 11L21 20M47 11L43 20" fill="none" stroke="#ff99aa" stroke-width="4.4"/>
+    <use href="#eyes" x="22" y="35"/>
+    <path d="M39 36L46 32M39 36L46 36" fill="none" stroke-width="2.8"/>
+    <use href="#cheek" x="17" y="42"/>
+    <use href="#cheek" x="47" y="42"/>
+    <path d="M30 38L32 40L34 38ZM26 41Q29 46 32 41Q35 46 38 41" fill="none" stroke-width="2.2"/>
+  </g>
+</svg>
