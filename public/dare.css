@@ -1,0 +1,174 @@
+/* Four-game picker */
+.inside .gamePicker{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+.inside .gameChoice{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:11px 9px;min-height:148px;gap:6px}
+.inside .gameChoice img{width:90px;height:53px}
+.inside .gameChoice strong{font-size:clamp(14px,1.3vw,16px)}
+.inside .gameChoice small{font-size:12px;margin-top:6px;text-wrap:balance}
+.gamePicker.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.compact .gameChoice{padding:7px;display:flex;flex-direction:row;align-items:center;text-align:left;justify-content:flex-start;gap:7px;min-height:52px}
+.compact .gameChoice img{display:block;width:40px;height:32px}
+.compact .gameChoice strong{font-size:14px;letter-spacing:-.02em}
+#dialog .ruleTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:calc(100% - 43px)}
+.empty img[src="/dare.svg"]{width:125px}
+.dareTop h2{transform:rotate(-2deg);letter-spacing:-.04em}
+.dareArea{grid-template-columns:minmax(0,1fr) clamp(270px,25vw,325px)}
+.dareCard{padding:clamp(18px,2.1vw,30px)}
+.darePrompt{position:relative;background:#ffcdc2;border:var(--line);border-radius:19px;padding:20px 24% 22px 22px;display:grid;align-content:center;gap:14px;min-height:158px}
+.darePrompt img{position:absolute;right:2%;top:50%;width:21%;max-width:163px;transform:translateY(-50%) rotate(5deg)}
+.darePrompt h2{font-size:clamp(21px,1.95vw,29px);line-height:1.26;text-wrap:pretty}
+.dareTags{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.dareTags .tag{border:2px solid;background:#fff}
+.dareTags b{font-size:14px;font-weight:800}
+.dareLine{display:flex;align-items:center;justify-content:space-between;margin:18px 0;gap:15px}
+.dareLine p:not(.note){font-size:15px;color:#6332c5;font-weight:800;margin-bottom:6px}
+.dareLine h3{font-size:clamp(18px,2vw,24px)}
+.dareLine .note{margin-top:5px}
+.dareLine .whoClock{width:80px}
+.bidPad h3{font:800 18px/1.3 Manrope;letter-spacing:-.015em}
+.bidButtons{display:flex;align-items:stretch;gap:13px;margin:12px 0 16px}
+.bidButtons button{flex:1;min-height:76px;font:800 clamp(23px,2.4vw,32px) var(--title);letter-spacing:-.04em}
+.bidButtons .moreBid{font:800 18px Manrope;letter-spacing:0;background:#f1eaff}
+.bidPad .between{flex-wrap:nowrap;gap:17px}
+.bidPad .between span{font-size:14px;color:var(--sub)}
+.passBid{border-radius:13px;padding:10px 24px;flex:none;white-space:nowrap;min-height:44px}
+.allBids{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.allBids button{padding:13px 0;background:var(--yellow);font:700 17px var(--title);border-radius:12px;box-shadow:1px 2px var(--ink)}
+.allBids button:disabled{background:#e2dcee;box-shadow:none}
+.dareWait{background:#f1ecff;display:flex;align-items:center;justify-content:center;min-height:98px;text-align:center;padding:19px;border-radius:16px;font-weight:800;color:#59309f}
+.bidLog{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:15px}
+.bidLog small{font-weight:750;color:var(--sub)}
+.bidLog span{padding:5px 11px;background:#f0ebfb;border-radius:13px;font-size:14px}
+.bidLog span:first-of-type{background:#fcdd64}
+.bidLog b{margin-left:4px;font:700 13px var(--title)}
+.dareTools{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.dareTools:empty{display:none}
+.dareTools .tool{border-radius:13px;min-height:44px}
+.dareSkip{display:flex;margin:14px auto -4px;font-size:14px}
+.darePlayers{display:grid}
+.darePlayer{display:flex;align-items:center;gap:8px;padding:11px 7px;font-size:16px;font-weight:800;border-radius:14px}
+.darePlayer.top{background:#fff1b1}
+.darePlayer>div{flex:1;min-width:0}
+.darePlayer small{color:var(--sub);font-size:12px;font-weight:750}
+.darePlayer .status{display:block}
+.darePlayer b{font:700 16px var(--title)}
+.dareRoles,.dareRoles>span{display:flex;align-items:center;gap:9px}
+.dareRoles{justify-content:space-between;flex-wrap:wrap;margin:17px 0;font-weight:800}
+.dareRoles>span:first-child{min-width:0;max-width:100%}
+.dareRoles .avatar{width:34px}
+.dareRoles>span+span{font-size:14px;color:var(--sub)}
+.winnerBid,.onYourMarks{text-align:center;border-radius:18px;padding:24px;background:#f1eaff}
+.winnerBid span{font-size:15px;color:#5a29b6;font-weight:800}
+.winnerBid h2{margin:11px auto 13px;text-wrap:balance;font-size:clamp(22px,2.3vw,32px)}
+.winnerBid p{font-size:16px;font-weight:750}
+.winnerBid b{display:inline-block;font:750 16px var(--title);padding:4px 8px;border-radius:10px;background:#a0f1c0}
+.winnerBid b+b{background:#ffb6c4}
+.readyInfo{text-align:center;text-wrap:balance;margin:18px auto}
+.readyInfo+.note,.dareResult+.note{text-align:center}
+.dareCard .large{font-size:17px;min-height:56px}
+.onYourMarks .whoClock{width:125px;margin:20px auto}
+.onYourMarks .whoClock b{font-size:52px}
+.onYourMarks p{font-size:16px;font-weight:800;color:#5e33ae}
+#dareMeter{margin:16px 0}
+.attemptHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.attemptHead h3{font-size:18px}
+.attemptHead>div{font:650 17px var(--title);color:var(--sub);flex-shrink:0}
+.attemptHead b{font-size:36px;color:var(--purple)}
+.segments{display:grid;grid-template-columns:repeat(var(--cells),minmax(0,1fr));gap:4px;margin-top:8px}
+.segments span{height:17px;border-radius:6px;background:#ebe6f4}
+.segments .lit{background:var(--purple)}
+.segments:has(.lit:last-child) .lit{background:#20b37c}
+.countKeys{display:grid;grid-template-columns:1fr 3fr;gap:13px;margin:15px 0}
+.countKeys button{min-height:82px;font:700 24px var(--title);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.countKeys span{font-size:18px}
+.countKeys .minusAnswer{background:#fff0f2}
+.darePreview,.dareResult{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:16px;background:#f3eefc;margin:18px 0;padding:16px;font-weight:800}
+.darePreview b{font:750 21px var(--title)}
+.dareCard .won{background:#a3f2c8}
+.dareCard .lost{background:#ffc2cb}
+.dareResult{border:var(--line);padding:22px}
+.dareResult h2{font-size:clamp(20px,2vw,28px);margin-bottom:7px}
+.dareResult b{padding:9px 13px;background:#fff;border-radius:16px;border:var(--line);box-shadow:2px 3px var(--ink);font:800 32px var(--title);transform:rotate(5deg);flex:none}
+.dareFinish{max-width:680px;margin:auto;text-align:center}
+.finalRanks{margin:24px 0;text-align:left}
+.finalRanks .place{font:700 17px var(--title);width:38px;text-align:center}
+.finalRanks .darePlayer{padding:11px 15px}
+@media(min-width:801px) and (max-width:1000px){
+  .compact .gameChoice strong{font-size:12px}
+  .compact .gameChoice img{width:32px}
+}
+@media(max-width:960px){
+  .dareArea{grid-template-columns:minmax(0,1fr)}
+  .darePlayers{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:5px}
+  .darePlayer{font-size:15px}
+  .darePlayer .avatar{width:31px}
+}
+@media(max-width:800px){
+  .inside .gamePicker{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .inside .gameChoice{min-height:76px;flex-direction:row;text-align:left;padding:9px 16px 9px 6px;gap:5px}
+  .inside .gameChoice strong{font-size:14px}
+  .inside .gameChoice small{display:none}
+  .inside .gameChoice img{width:28%;height:42px}
+  .dareCard{padding:16px}
+  .darePrompt{min-height:130px;padding:18px 22% 18px 16px}
+  .bidButtons button{min-height:64px}
+}
+@media(max-width:600px){
+  .inside .gameChoice strong{font:800 14px/1.2 Manrope}
+  .inside .gameChoice{min-height:65px}
+  .inside .gameChoice i{top:5px;right:5px;width:15px;height:15px}
+  .compact .gameChoice{min-height:49px;gap:6px;padding:6px}
+  .compact .gameChoice strong{font-size:13px}
+  .compact .gameChoice img{width:32px;height:30px}
+  .darePrompt{min-height:115px;padding:14px;gap:14px}
+  .darePrompt img{top:7px;right:10px;width:72px;transform:rotate(5deg)}
+  .darePrompt h2{font-size:clamp(17px,4.7vw,21px)}
+  .dareTags{flex-direction:column;align-items:flex-start;gap:7px;padding-right:70px}
+  .dareTags b{font-size:13px}
+  .dareLine{gap:9px;margin:16px 0}
+  .dareLine p:not(.note){font-size:14px}
+  .dareLine h3{font-size:18px}
+  .dareLine .whoClock{width:65px}
+  .bidButtons{gap:9px}
+  .bidButtons button{padding:9px 3px;min-height:58px;font-size:22px}
+  .bidButtons .moreBid{font-size:15px}
+  .bidPad .between{gap:8px}
+  .bidPad .between span{font-size:13px}
+  .passBid{padding:10px 16px}
+  .dareCard .large{font-size:15px;min-height:53px}
+  .dareTools{gap:8px}
+  .dareTools .tool{min-height:40px}
+  .dareRoles{gap:7px;font-size:14px}
+  .dareRoles>span+span{font-size:13px}
+  .dareRoles .avatar{width:29px}
+  .darePlayers{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .darePlayer{font-size:14px;gap:5px;padding:7px}
+  .darePlayer b{font-size:14px}
+  .darePlayer .avatar{width:25px}
+  .darePlayer>div{line-height:1.3}
+  .winnerBid,.onYourMarks{padding:20px 10px}
+  .winnerBid p{font-size:14px}
+  .readyInfo{font-size:15px}
+  .attemptHead h3{font-size:15px}
+  .attemptHead>div{font-size:15px}
+  .attemptHead b{font-size:29px}
+  .segments{gap:3px}
+  .segments span{height:13px}
+  .countKeys{gap:10px}
+  .countKeys button{padding:8px;min-height:71px;font-size:20px}
+  .countKeys span{font-size:15px}
+  .darePreview,.dareResult{padding:13px;font-size:14px;gap:8px}
+  .dareResult h2{font-size:18px}
+  .dareResult b{font-size:23px;padding:7px}
+  .dareFinish{padding:18px}
+  .allBids{gap:7px}
+}
+@media(max-width:370px){
+  .dareCard{padding:11px}
+  .inside .gameChoice{padding-right:14px}
+  .inside .gameChoice strong{font-size:12px}
+  .compact .gameChoice strong{font-size:12px}
+  .compact .gameChoice img{width:26px}
+  .darePlayer{font-size:13px;padding:6px 4px}
+  .dareTools .tool{font-size:12px}
+  .countKeys span{font-size:14px}
+}

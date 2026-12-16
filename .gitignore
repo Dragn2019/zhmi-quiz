@@ -10,6 +10,7 @@ questions.json
 situations.json
 who.json
 spicy.json
+dare.json
 *.json.gz
 *.env
 *.env.*

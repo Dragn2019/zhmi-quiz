@@ -31,7 +31,7 @@ async function fixture(t) {
   });
   async function run() {
     proc = spawn(process.execPath, ['server.js'], {
-      env: {...process.env, NODE_ENV:'test', QUIZ_PACK:'', BLUFF_PACK:'', WHO_PACK:'', SPICY_PACK:'', PORT: String(port), HOST_PIN: '1234', DATA_DIR: dir, PUBLIC_ORIGIN: url},
+      env: {...process.env, NODE_ENV:'test', QUIZ_PACK:'', BLUFF_PACK:'', WHO_PACK:'', SPICY_PACK:'', DARE_PACK:'', PORT: String(port), HOST_PIN: '1234', DATA_DIR: dir, PUBLIC_ORIGIN: url},
       stdio: ['ignore', 'ignore', 'inherit']
     });
     for (let i = 0; i < 100; i++) {
@@ -595,4 +595,197 @@ test('who: only outsiders break a partial tie, runoff votes do not count for awa
     assert.equal(p.score(a.id), 2);
     assert.equal(p.score(h.id), 0);
   }
+});
+
+// The three-second countdown itself lasts as long as the default event timeout.
+async function waitForSpeech(p, all) {
+  const signal = AbortSignal.timeout(6000);
+  while (p.game.phase === 'countdown') await once(p.socket, 'update', {signal});
+  await all(s => s.g.phase === 'speaking');
+}
+
+test('dare: simultaneous bids, live counting, persisted review, score correction and room reuse', async t => {
+  const {peer, all, restart} = await fixture(t);
+  const phase = name => all(s => s.g?.phase === name);
+  const h = await peer();
+  h.send('create', {name: 'Host', limit: 2, pin: '1234'});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  h.send('mode', {mode: 'dare'});
+  await all(s => s.mode === 'dare');
+  assert.equal(h.state.dareRounds, 10);
+  assert.equal(h.state.dareSpicy, true);
+  const a = await peer();
+  a.send('join', {name: 'Guest A', code});
+  await all(s => s.people.length === 2);
+  await h.denied('start');
+  const b = await peer();
+  b.send('join', {name: 'Guest B', code});
+  await all(s => s.people.length === 3);
+  const group = [h, a, b];
+  const ids = group.map(p => p.id);
+  const settings = {rounds: 5, spicy: false};
+  await a.denied('dareSettings', settings);
+  await h.denied('dareSettings', {...settings, rounds: 7});
+  h.send('dareSettings', settings);
+  await all(s => s.dareRounds === 5 && s.dareSpicy === false);
+  h.send('start');
+  await phase('bidding');
+  const firstStep = h.state.step;
+  assert.equal(h.game.count, 5);
+  assert.ok(h.game.prompt);
+  assert.deepEqual(new Set(h.game.participants), new Set(ids));
+  assert.equal(h.game.clockMs, 20000);
+  await h.denied('dareSettings', {rounds: 10, spicy: true});
+  await a.denied('skipDare');
+  for (const amount of [1, 21, 2.5, '3']) await h.denied('raiseDare', {amount});
+  h.send('raiseDare', {amount: 2});
+  await all(s => s.g.bid === 2);
+  await h.denied('raiseDare', {amount: 3});
+  await h.denied('passDare');
+  await b.denied('raiseDare', {amount: 2});
+  // Arrival order must not let the smaller bid overwrite the larger one.
+  b.send('raiseDare', {amount: 3, step: firstStep});
+  a.send('raiseDare', {amount: 4, step: firstStep});
+  await all(s => s.g.bid === 4);
+  assert.ok(group.every(p => p.state.step === firstStep && p.game.leader === a.id));
+  assert.deepEqual(a.game.bids.at(-1), {id: a.id, amount: 4});
+  assert.equal(h.game.clockMs, 8000);
+  await a.denied('closeDare');
+  b.send('passDare');
+  await all(s => s.g.passed.includes(b.id));
+  await b.denied('raiseDare', {amount: 5});
+  h.send('passDare');
+  await phase('ready');
+  assert.equal(a.game.judge, h.id);
+  await h.denied('raiseDare', {amount: 5, step: firstStep});
+  await b.denied('startDareClock');
+  await h.denied('countDare', {delta: 1});
+  a.send('startDareClock');
+  await phase('countdown');
+  assert.equal(h.game.clockMs, 3000);
+  await h.denied('startDareClock');
+  await waitForSpeech(h, all);
+  assert.equal(h.game.clockMs, 20000);
+  const liveStep = h.state.step;
+  await a.denied('countDare', {delta: 1});
+  await b.denied('stopDare');
+  await h.denied('settleDare');
+  await h.denied('countDare', {delta: 3});
+  await h.denied('countDare', {delta: -1});
+  for (const delta of [1, 1, 1, 1, 1, -1]) h.send('countDare', {delta});
+  // Acknowledge the entire burst on the same connection before checking totals.
+  h.send('stopDare');
+  await phase('review');
+  assert.ok(group.every(p => p.game.answers === 4));
+  await h.denied('countDare', {delta: 1, step: liveStep});
+  await restart();
+  await all(s => s.people.every(p => p.online));
+  assert.ok(group.every(p => p.game.phase === 'review' && p.game.answers === 4 && p.game.bid === 4));
+  await a.denied('settleDare');
+  h.send('settleDare');
+  await phase('result');
+  assert.ok(group.every(p => p.score(a.id) === 4 && p.game.result.delta === 4));
+  await h.denied('settleDare');
+  await h.denied('skipDare');
+  await b.denied('undoDare');
+  h.send('undoDare');
+  await phase('review');
+  assert.ok(group.every(p => p.score(a.id) === 0 && p.game.answers === 4));
+  await h.denied('undoDare');
+  h.send('countDare', {delta: -1});
+  await all(s => s.g.answers === 3);
+  h.send('settleDare');
+  await phase('result');
+  assert.ok(group.every(p => p.score(a.id) === -4 && p.game.result.delta === -4));
+  await a.denied('nextDare');
+  h.send('nextDare');
+  await phase('bidding');
+  assert.ok(group.every(p => p.game.number === 2 && !p.game.bids.length && !p.game.passed.length));
+  await b.denied('raiseDare', {amount: 7, step: firstStep});
+  a.send('raiseDare', {amount: 6});
+  await all(s => s.g.bid === 6);
+  await h.denied('closeDare', {amount: 5});
+  h.send('closeDare', {amount: 6});
+  await phase('ready');
+  h.send('skipDare');
+  await phase('result');
+  assert.ok(group.every(p => p.game.result.reason === 'skipped' && p.score(a.id) === -4));
+  await h.denied('undoDare');
+  await a.denied('endDare');
+  h.send('endDare');
+  await phase('finished');
+  assert.ok(group.every(p => p.score(a.id) === -4));
+  h.send('restart');
+  await all(s => !s.g && s.people.every(p => p.score === 0));
+  h.send('start');
+  await phase('bidding');
+  assert.equal(h.game.number, 1);
+  h.send('backLobby');
+  await all(s => !s.g);
+  h.send('mode', {mode: 'quiz'});
+  await all(s => s.mode === 'quiz');
+  assert.deepEqual(group.map(p => p.id), ids);
+  assert.ok(group.every(p => p.state.code === code && p.state.host === h.id));
+});
+
+test('dare: all-pass round scores nothing, host competes under an independent referee', async t => {
+  const {peer, all} = await fixture(t);
+  const phase = name => all(s => s.g?.phase === name);
+  const h = await peer();
+  h.send('create', {name: 'Host', mode: 'dare', pin: '1234'});
+  await h.wait(s => !!s.code);
+  const a = await peer(), b = await peer();
+  const group = [h, a, b];
+  a.send('join', {name: 'A', code: h.state.code});
+  b.send('join', {name: 'B', code: h.state.code});
+  await all(s => s.people.length === 3);
+  h.send('start');
+  await phase('bidding');
+  for (const p of group) p.send('passDare');
+  await phase('result');
+  assert.equal(h.game.result.reason, 'empty');
+  assert.ok(group.every(p => p.state.people.every(player => player.score === 0)));
+  await h.denied('undoDare');
+  h.send('nextDare');
+  await phase('bidding');
+  h.send('raiseDare', {amount: 20});
+  await phase('ready');
+  const first = [a, b].find(p => p.id === h.game.judge);
+  assert.ok(first);
+  assert.ok(group.every(p => p.game.leader === h.id && p.game.judge === first.id));
+  first.send('startDareClock');
+  await phase('countdown');
+  await waitForSpeech(h, all);
+  await h.denied('countDare', {delta: 1});
+  await h.denied('stopDare');
+  first.send('countDare', {delta: 1});
+  await all(s => s.g.answers === 1);
+  // Losing the referee freezes the timer. Reconnecting must not grant two counters.
+  const judge = first === a ? b : a;
+  const {code, token} = first.state;
+  first.socket.terminate();
+  await h.wait(s => s.g.paused && s.g.judge === judge.id);
+  await first.connect();
+  first.send('resume', {code, token});
+  await all(s => s.g.paused && s.g.judge === judge.id && s.people.every(p => p.online));
+  assert.ok(group.every(p => p.game.answers === 1));
+  await judge.denied('countDare', {delta: 1});
+  judge.send('resumeDare');
+  await all(s => !s.g.paused);
+  await first.denied('countDare', {delta: 1});
+  const step = judge.state.step;
+  for (let i = 1; i < 20; i++) judge.send('countDare', {delta: 1, step});
+  await all(s => s.g.answers === 20);
+  await judge.denied('countDare', {delta: 1});
+  judge.send('stopDare');
+  await phase('review');
+  await h.denied('settleDare');
+  judge.send('settleDare');
+  await phase('result');
+  assert.ok(group.every(p => p.game.result.reason === 'scored' && p.score(h.id) === 20 && p.score(judge.id) === 0));
+  await judge.denied('undoDare');
+  h.send('undoDare');
+  await phase('review');
+  assert.ok(group.every(p => p.score(h.id) === 0 && p.game.answers === 20));
 });

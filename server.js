@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { start, act, view } from './game.js';
 import { startBluff, actBluff, viewBluff } from './bluff.js';
 import { startWho, actWho, viewWho, tickWho, presenceWho, migrateWho } from './who.js';
+import { startDare, actDare, viewDare, tickDare, presenceDare } from './dare.js';
 import { gunzipSync } from 'node:zlib';
 
 function loadSituations() {
@@ -38,7 +39,33 @@ function loadWhoQuestions(key) {
 }
 const whoQuestions=loadWhoQuestions('WHO_PACK');
 const spicyQuestions=loadWhoQuestions('SPICY_PACK');
-const games=['quiz','bluff','who'];
+function loadDares(){
+  const blob=process.env.DARE_PACK;
+  if(!blob && process.env.NODE_ENV!=='production'){
+    const sample=label=>Array.from({length:60},(_,i)=>label+' · Назови числа больше '+(i+1));
+    return {classic:sample('А'),spicy:sample('Б')};
+  }
+  try{
+    const pack=JSON.parse(gunzipSync(Buffer.from(blob,'base64'),{maxOutputLength:128*1024}).toString('utf8'));
+    const sets=[pack.classic,pack.spicy];
+    if(sets.every(set=>Array.isArray(set) && set.length===60) &&
+      sets.flat().every(s=>typeof s==='string' && s.trim() && s.length<=150) &&
+      new Set(sets.flat().map(s=>s.trim().toLowerCase())).size===120)return pack;
+  }catch{}
+  throw new Error('DARE_PACK must contain two sets of 60 unique challenges');
+}
+const challenges=loadDares();
+const games=['quiz','bluff','who','dare'];
+const views={quiz:view,bluff:viewBluff,who:viewWho,dare:viewDare};
+const timed={
+  dare:{tick:tickDare,act:actDare,parallel:['raiseDare','passDare','countDare']},
+  who:{tick:tickWho,act:actWho,parallel:['nominate','judgeWho']}
+};
+function updatePresence(r){
+  if(r.g?.mode==='dare')return presenceDare(r);
+  if(r.g?.mode==='who')return presenceWho(r);
+  return false;
+}
 const minGuests=mode=>mode==='quiz'?1:2;
 
 const { PORT=3000, HOST_PIN='', DATA_DIR='data', PUBLIC_ORIGIN='' }=process.env;
@@ -52,8 +79,10 @@ const file=code=>join(dir,code+'.json');
 for (const name of fs.readdirSync(dir).filter(n=>/^\d{6}\.json$/.test(n))) {
   const r=JSON.parse(fs.readFileSync(join(dir,name)));
   r.mode??='quiz'; r.count??=10; r.revealVotes??=false; r.spicy??=false;
+  r.dareRounds??=10; r.dareSpicy??=true;
   r.people.forEach(p=>p.online=false);
   if(r.g?.mode==='who')migrateWho(r);
+  if(r.g?.mode==='dare' && presenceDare(r))r.step++;
   rooms.set(r.code,r);
 }
 function cleanup(){
@@ -82,7 +111,8 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   const path=req.url.split('?')[0];
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)};
-  if(path==='/config') return send('application/json',JSON.stringify({pin:!!HOST_PIN,games,situations:prompts.length,whoQuestions:whoQuestions.length,spicyQuestions:spicyQuestions.length}));
+  if(path==='/config') return send('application/json',JSON.stringify({pin:!!HOST_PIN,games,situations:prompts.length,
+    whoQuestions:whoQuestions.length,spicyQuestions:spicyQuestions.length,dares:challenges.classic.length+challenges.spicy.length}));
   const qr=/^\/qr\/(\d{6})$/.exec(path);
   if(qr){
     try {
@@ -117,7 +147,8 @@ function broadcast(r){
     }
     send(ws,{type:'state',code:r.code,host:r.host,me:ws.id,token:person.token,step:r.step,limit:r.limit,
       mode:r.mode,count:r.count,revealVotes:r.revealVotes,spicy:r.spicy,people:r.people.map(({token,...p})=>p),
-      g:r.g && (r.mode==='who'?viewWho(r,ws.id):r.mode==='bluff'?viewBluff(r,ws.id):view(r,ws.id)),
+      dareRounds:r.dareRounds,dareSpicy:r.dareSpicy,
+      g:r.g && views[r.mode](r,ws.id),
       undo:ws.id===r.host && !!r.undo});
   }
 }
@@ -140,7 +171,8 @@ function enter(ws,msg){
     const limit=msg.limit??8;
     check(Number.isInteger(limit)&&limit>=1&&limit<=12,'Выберите от 1 до 12 игроков');
     const mode=games.includes(msg.mode)?msg.mode:'quiz';
-    r={code,people:[],limit:Math.max(minGuests(mode),limit),step:0,g:null,host:null,mode,count:10,revealVotes:false,spicy:true};
+    r={code,people:[],limit:Math.max(minGuests(mode),limit),step:0,g:null,host:null,mode,
+      count:10,revealVotes:false,spicy:true,dareRounds:10,dareSpicy:true};
   } else {
     if(typeof msg.code!=='string' || !rooms.has(msg.code)){
       misses.set(ws.ip,(misses.get(ws.ip)||0)+1);
@@ -152,6 +184,7 @@ function enter(ws,msg){
     p=r.people.find(x=>x.token===msg.token);
     check(p,'Место больше не доступно. Войдите заново.');
     p.online=true;
+    if(r.g?.mode==='dare' && presenceDare(r))r.step++;
   } else {
     check(creating || msg.type==='join','Войдите в комнату');
     check(!r.g,'Игра уже началась. Вернитесь с прежнего устройства.');
@@ -179,7 +212,7 @@ function apply(ws,m){
       ws.code=null;ws.id=null;
       r.people.find(p=>p.id===id).online=[...live].some(c=>c.id===id);
     }
-    if(r.g?.mode==='who' && presenceWho(r))r.step++;
+    if(updatePresence(r))r.step++;
     save(r);broadcast(r);return;
   }
   check(m.step===r.step, m.type==='buzz'?'Вас опередили':'Ход уже изменился');
@@ -203,8 +236,14 @@ function apply(ws,m){
         check(r.mode==='bluff' && [5,10,15,25,50].includes(m.count));
         r.count=m.count;
         break;
+      case 'dareSettings':
+        check(r.mode==='dare' && [5,10,15].includes(m.rounds) && typeof m.spicy==='boolean');
+        r.dareRounds=m.rounds;
+        r.dareSpicy=m.spicy;
+        break;
       case 'start':
-        if(r.mode==='who')startWho(r,r.spicy?spicyQuestions:whoQuestions);
+        if(r.mode==='dare')startDare(r,r.dareSpicy?challenges.spicy:challenges.classic);
+        else if(r.mode==='who')startWho(r,r.spicy?spicyQuestions:whoQuestions);
         else if(r.mode==='bluff')startBluff(r,r.count,prompts);
         else start(r,m.id);
         break;
@@ -217,13 +256,13 @@ function apply(ws,m){
   } else if(m.type==='restart'||m.type==='backLobby'){
     check(host && (m.type==='backLobby'||r.g.phase==='finished'));
     r.g=null;r.undo=null;r.step++;r.people.forEach(p=>p.score=0);
-  } else if(r.mode==='who'){
-    const now=Date.now(), phase=r.g.phase;
-    // Close timed ballots at the deadline, including between timer ticks.
-    if(tickWho(r,now))r.step++;
+  } else if(timed[r.mode]){
+    const now=Date.now(), phase=r.g.phase, game=timed[r.mode];
+    // Close timed stages at the deadline, even between timer ticks.
+    if(game.tick(r,now))r.step++;
     else {
-      actWho(r,id,m,now);
-      if(r.g.phase!==phase || !['nominate','judgeWho'].includes(m.type))r.step++;
+      game.act(r,id,m,now);
+      if(r.g.phase!==phase || !game.parallel.includes(m.type))r.step++;
     }
   } else if(r.mode==='bluff'){
     actBluff(r,id,m);
@@ -273,7 +312,7 @@ wss.on('connection',(ws,req)=>{
     const r=rooms.get(ws.code),p=r?.people.find(p=>p.id===ws.id);
     if(p){
       p.online=false;r.time=Date.now();
-      if(r.g?.mode==='who' && presenceWho(r)){r.step++;save(r)}
+      if(updatePresence(r)){r.step++;save(r)}
       broadcast(r);
     }
   });
@@ -284,14 +323,14 @@ setInterval(()=>{
     else {ws.alive=false; ws.ping()}
   }
 },15000).unref();
-// A single server clock advances the discussion for everyone, even with sleeping tabs.
+// One server clock controls all deadlines, even with sleeping tabs.
 setInterval(()=>{
   const now=Date.now();
   for(const r of rooms.values()){
-    if(r.g?.mode==='who' && tickWho(r,now)){
+    if(r.g && timed[r.mode]?.tick(r,now)){
       r.step++;
       save(r);broadcast(r);
     }
   }
-},200).unref();
+},100).unref();
 server.listen(Number(PORT),'0.0.0.0',()=>console.log('Жми! • '+PORT));
