@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 200" stroke="#211d29" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <defs>
+    <path id="small" d="M143 131C143 102 168 81 201 81S259 102 259 131Q259 151 240 166L250 189Q251 193 247 191L217 179C179 186 143 164 143 131Z"/>
+    <path id="big" d="M14 82C14 41 49 12 95 12S176 42 176 82C176 122 138 152 85 151L47 172Q43 174 44 168L49 138Q14 120 14 82Z"/>
+  </defs>
+  <g stroke-width="5">
+    <path transform="translate(-7 -8)" d="M25 14Q26 26 38 29Q27 31 25 44Q23 31 12 29Q24 26 25 14Z" fill="#ad83ff"/>
+    <path d="M117 162Q119 175 132 177Q119 179 117 193Q115 179 102 177Q115 175 117 162Z" fill="#ad83ff"/>
+    <path d="M220 64L240 34M241 76L263 63M180 32L186 10"/>
+  </g>
+  <use href="#small" y="3" fill="#211d29"/>
+  <use href="#small" fill="#ff97cc"/>
+  <path d="M148 119Q158 159 207 168Q237 173 255 139Q251 155 236 165L245 187L217 175Q142 185 147 121Z" fill="#ed67a1" stroke="none"/>
+  <g transform="rotate(10 201 131)">
+    <g fill="#fffdf7" stroke-width="4.5">
+      <ellipse cx="187" cy="122" rx="14" ry="17"/>
+      <ellipse cx="219" cy="122" rx="14" ry="17"/>
+    </g>
+    <g stroke="none" fill="#211d29">
+      <ellipse cx="184" cy="119" rx="6" ry="8"/>
+      <ellipse cx="216" cy="119" rx="6" ry="8"/>
+      <ellipse cx="204" cy="154" rx="10" ry="12"/>
+    </g>
+    <path d="M201 159Q204 156 207 159" stroke="#ff7796" stroke-width="4"/>
+    <path d="M178 101L189 96M217 96L227 101" stroke-width="4"/>
+  </g>
+  <g transform="rotate(-10 95 82)">
+    <use href="#big" y="5" fill="#211d29"/>
+    <use href="#big" fill="#ffda3c"/>
+    <path d="M49 134Q127 152 167 60Q190 141 84 148L48 168L52 136Z" fill="#ffb632" stroke="none"/>
+    <path d="M38 53Q46 41 61 34M71 30L76 29" stroke="#fff9cd" stroke-width="7"/>
+    <path d="M101 68C101 38 79 37 79 66C79 95 101 95 101 74L91 70Z" fill="#211d29" stroke="none"/>
+    <path d="M120 53L140 60L122 66M79 39Q88 32 97 36" stroke-width="6"/>
+    <ellipse cx="62" cy="88" rx="13" ry="8" fill="#ff8477" stroke="none"/>
+    <path d="M64 101Q88 114 126 104C104 146 74 138 64 101Z" fill="#211d29"/>
+    <path d="M81 123Q95 113 106 124Q93 136 81 123Z" fill="#ff748d" stroke="none"/>
+    <path d="M58 106L67 97" stroke-width="5"/>
+    <path d="M112 79L185 68C201 66 203 88 186 89L113 93" fill="#ffda3c"/>
+    <path d="M156 81L184 76" stroke="#fff9cd" stroke-width="4"/>
+  </g>
+</svg>

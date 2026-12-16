@@ -29,7 +29,7 @@ export const ava=i=>'<span class="avatar" style="--av:'+i+'"></span>';
 export const button=(a,s,cls='',attrs='')=>'<button type="button" class="'+cls+'" data-do="'+a+'" '+attrs+'>'+s+'</button>';
 export const names=['Кот','Привидение','Смайлик','Лягушка','Пёс','Сердце','Медведь','Заяц'];
 export const disabled=bool=>bool?'disabled':'';
-export const levels=n=>Array.from({length:12},(_,i)=>'<option '+(i+1===n?'selected':'')+'>'+(i+1)+'</option>').join('');
+export const levels=(n,min=1)=>Array.from({length:13-min},(_,i)=>'<option '+(i+min===n?'selected':'')+'>'+(i+min)+'</option>').join('');
 export const rules=`
   <h2>Как играть</h2>
   <p>Соберитесь вместе или созвонитесь. Ведущий создаёт комнату и делится кодом. Каждый игрок входит со своего телефона или компьютера.</p>

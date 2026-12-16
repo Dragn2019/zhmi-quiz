@@ -7,6 +7,8 @@ shared/
 .test-rooms-*/
 
 questions.json
+situations.json
+*.json.gz
 *.env
 *.env.*
 *.zip

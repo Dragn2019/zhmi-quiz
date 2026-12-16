@@ -31,7 +31,7 @@ async function fixture(t) {
   });
   async function run() {
     proc = spawn(process.execPath, ['server.js'], {
-      env: {...process.env, NODE_ENV:'test', QUIZ_PACK:'', PORT: String(port), HOST_PIN: '1234', DATA_DIR: dir, PUBLIC_ORIGIN: url},
+      env: {...process.env, NODE_ENV:'test', QUIZ_PACK:'', BLUFF_PACK:'', PORT: String(port), HOST_PIN: '1234', DATA_DIR: dir, PUBLIC_ORIGIN: url},
       stdio: ['ignore', 'ignore', 'inherit']
     });
     for (let i = 0; i < 100; i++) {
@@ -213,4 +213,117 @@ test('real rooms: role transfer, competing buzzers, restart, secret wagers and a
   }
   h.send('restart');
   await all(s => s.g === null && s.people.every(p => p.score === 0));
+});
+
+test('bluff: private simultaneous replies, anonymous voting, recovery and switching games', async t => {
+  const {peer, all, restart} = await fixture(t);
+  const phase = name => all(s => s.g?.phase === name);
+  const h = await peer();
+  h.send('create', {name: 'Host', limit: 3, pin: '1234'});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  const a = await peer();
+  const b = await peer();
+  a.send('join', {name: 'Guest A', code});
+  b.send('join', {name: 'Guest B', code});
+  await all(s => s.people.length === 3);
+  const group = [h, a, b];
+  const ids = group.map(p => p.id);
+  await a.denied('mode', {mode: 'bluff'});
+  h.send('mode', {mode: 'bluff'});
+  await all(s => s.mode === 'bluff');
+  await b.denied('rounds', {count: 5});
+  const settingsStep = h.state.step;
+  h.send('rounds', {count: 5});
+  await all(s => s.step > settingsStep && s.count === 5);
+  await a.denied('start');
+  h.send('start');
+  await phase('compose');
+  assert.equal(h.game.count, 5);
+  assert.ok(h.game.prompt);
+  await b.denied('backLobby');
+  await a.denied('ballot');
+  await h.denied('ballot');
+  await b.denied('line', {text: '  '});
+  const composeStep = h.state.step;
+  const lines = ['Synthetic true reply', 'Synthetic bluff A', 'Synthetic bluff B'];
+  // All three requests originate in the same step, before any acknowledgement.
+  group.forEach((p, i) => p.send('line', {text: lines[i]}));
+  await all(s => s.g.written.length === 3);
+  group.forEach((p, i) => {
+    assert.equal(p.game.mine, lines[i]);
+    assert.deepEqual(p.game.options, []);
+    for (const other of lines.filter(line => line !== lines[i])) {
+      assert.ok(!JSON.stringify(p.state).includes(other));
+    }
+  });
+  await a.denied('line', {text: 'Second attempt'});
+  h.send('ballot');
+  await phase('vote');
+  const keys = h.game.options.map(o => o.key);
+  assert.equal(new Set(keys).size, 3);
+  const [real, fakeA, fakeB] = lines.map(text => h.game.options.find(o => o.text === text).key);
+  for (const p of group) {
+    assert.deepEqual(p.game.options.map(o => o.key), keys);
+    for (const o of p.game.options) {
+      assert.equal(o.authors, null);
+      assert.equal(o.voters, null);
+      assert.equal(o.real, null);
+      assert.equal(o.own, o.text === p.game.mine);
+    }
+  }
+  await a.denied('guess', {key: fakeA});
+  await b.denied('guess', {key: fakeB});
+  await a.denied('guess', {key: real, step: composeStep});
+  await h.denied('guess', {key: fakeA});
+  await b.denied('show');
+  a.send('guess', {key: real});
+  b.send('guess', {key: fakeA});
+  await all(s => s.g.voted.length === 2);
+  await restart();
+  await all(s => s.people.every(p => p.online));
+  assert.equal(a.game.myVote, real);
+  assert.equal(b.game.myVote, fakeA);
+  assert.equal(h.game.myVote, null);
+  for (const p of group) {
+    assert.deepEqual(p.game.options.map(o => o.key), keys);
+    assert.ok(p.game.options.every(o => o.voters === null && o.authors === null && o.real === null));
+    assert.ok(p.state.people.every(player => player.score === 0));
+  }
+  await a.denied('guess', {key: fakeB});
+  h.send('show');
+  await phase('reveal');
+  for (const p of group) {
+    const correct = p.game.options.find(o => o.real);
+    assert.equal(correct.key, real);
+    assert.deepEqual(correct.voters, [a.id]);
+    const bluff = p.game.options.find(o => o.key === fakeA);
+    assert.deepEqual(bluff.authors, [a.id]);
+    assert.deepEqual(bluff.voters, [b.id]);
+    assert.equal(p.score(a.id), 3);
+    assert.equal(p.score(b.id), 0);
+  }
+  await h.denied('show');
+  await b.denied('endBluff');
+  h.send('endBluff');
+  await phase('finished');
+  assert.equal(h.score(a.id), 3);
+  h.send('restart');
+  await all(s => s.g === null && s.people.every(p => p.score === 0));
+  h.send('mode', {mode: 'quiz'});
+  await all(s => s.mode === 'quiz');
+  h.send('start', {id: b.id});
+  await phase('board');
+  b.send('pick', {row: 0, col: 0});
+  await phase('read');
+  await a.denied('backLobby');
+  h.send('backLobby');
+  await all(s => s.g === null);
+  assert.deepEqual(group.map(p => p.id), ids);
+  for (const p of group) {
+    assert.equal(p.state.code, code);
+    assert.equal(p.state.host, h.id);
+    assert.equal(p.state.people.length, 3);
+    for (const line of lines) assert.ok(!JSON.stringify(p.state).includes(line));
+  }
 });

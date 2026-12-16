@@ -1,4 +1,5 @@
 import {icon,ava,esc,button as btn,levels,disabled} from './ui.js';
+import {gamePicker,renderBluff} from './bluff-ui.js';
 
 const byId=(r,id)=>r.people.find(p=>p.id===id);
 const guests=r=>r.people.filter(p=>p.id!==r.host);
@@ -13,7 +14,10 @@ function person(r,p,end='',cls=''){
 }
 function lobby(r,h,first){
   const all=guests(r), online=all.filter(p=>p.online);
-  return `<div class="lobby">
+  const bluff=r.mode==='bluff', need=bluff?2:1;
+  const firstTurn=`<label>Первый ход<select name="id" id="first" ${disabled(!online.length)}>${online.length?online.map(p=>'<option value="'+p.id+'" '+(first===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join(''):'<option>Нет игроков</option>'}</select></label>`;
+  const rounds=`<label>Раундов<select id="rounds">${[5,10,15,25,50].map(n=>'<option '+(r.count===n?'selected':'')+'>'+n+'</option>').join('')}</select></label>`;
+  return gamePicker(r.mode,h)+`<div class="lobby">
     <section class="card invite">
       <h2>Комната игры</h2>
       ${note('Поделись кодом или ссылкой с друзьями')}
@@ -27,13 +31,14 @@ function lobby(r,h,first){
       ${person(r,byId(r,r.host),tag(icon('crown')+'Ведущий','yellow'),'host')}
       <div class="roster">
         ${all.map(p=>person(r,p,h?btn('member:'+p.id,icon('more'),'plain','aria-label="Настроить игрока '+esc(p.name)+'"'):'')).join('')}
-        ${all.length?'':'<div class="empty"><img src="/star.svg" alt="">Ждём игроков…</div>'}
+        ${all.length?'':'<div class="empty"><img src="'+(bluff?'/bluff.svg':'/star.svg')+'" alt="">Ждём игроков…</div>'}
       </div>
       ${h?`<form id="start" class="stack">
-        <div class="slots"><label>Мест<select id="capacity">${levels(r.limit)}</select></label>
-        <label>Первый ход<select name="id" id="first" ${disabled(!online.length)}>${online.length?online.map(p=>'<option value="'+p.id+'" '+(first===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join(''):'<option>Нет игроков</option>'}</select></label></div>
-        <button class="primary large" ${disabled(!online.length)}>Начать игру ${icon('arrow')}</button>
-      </form>`:msg('Ждём старта от ведущего')}
+        <div class="slots"><label>Мест<select id="capacity">${levels(r.limit,need)}</select></label>
+        ${bluff?rounds:firstTurn}</div>
+        ${bluff?note(online.length<need?'Для старта нужны хотя бы два игрока на связи.':'Ты пишешь свой ответ, а друзья пытаются тебя скопировать.'):''}
+        <button class="primary large" ${disabled(online.length<need)}>Начать игру ${icon('arrow')}</button>
+      </form>`:msg('Ждём старта от ведущего')+(bluff?note('Раундов в игре · '+r.count+'. Придумай ответ от лица ведущего и попробуй обмануть друзей.'):'')}
     </section>
   </div>`;
 }
@@ -42,7 +47,8 @@ function scoreboard(r,players){
   const lead=g.phase==='board'?g.chooser:c?.winner||c?.player;
   const rows=players.slice().sort((a,b)=>b.score-a.score).map(p=>{
     const missed=c?.failed.includes(p.id);
-    return person(r,p,'<b class="pts">'+tally(p.score)+'</b>',(lead===p.id?'lead ':'')+(missed?'missed':''));
+    const gain=g.gains?.[p.id];
+    return person(r,p,(gain?'<span class="gain">+'+gain+'</span>':'')+'<b class="pts">'+tally(p.score)+'</b>',(lead===p.id?'lead ':'')+(missed?'missed':''));
   });
   return `<aside class="card scores">
     <h3>${icon('cup')}${over?'Результаты':'Счёт'}</h3>
@@ -156,8 +162,9 @@ export function renderRoom(r,first){
   const h=r.me===r.host, me=byId(r,r.me), g=r.g, ps=guests(r);
   const banner=!byId(r,r.host).online?msg('Ведущий не в сети. Ждём возвращения…'):'';
   if(!g)return banner+lobby(r,h,first);
+  if(g.mode==='bluff')return banner+renderBluff(r,scoreboard(r,ps));
   const heading=g.phase==='finished'?'Итоги':g.final?'Финал':'Раунд '+(g.round+1);
-  const controls=(h?'<div class="row">'+(r.undo?btn('undo',icon('undo')+'Отменить','tool'):'')+(!g.final?btn('manage',icon('gear')+'Управление','tool'):'')+'</div>':tag('Твой счёт · '+tally(me.score),'yellow'));
+  const controls=(h?'<div class="row">'+(r.undo?btn('undo',icon('undo')+'Отменить','tool'):'')+(!g.final?btn('manage',icon('gear')+'Управление','tool'):btn('askLobby',icon('undo')+'В комнату','tool'))+'</div>':tag('Твой счёт · '+tally(me.score),'yellow'));
   return banner+`<div class="gameTop between"><div class="row"><h2>${heading}</h2>${h?tag('Ведущий','pink'):''}</div>${controls}</div>
     <div class="playarea">
       <section class="card stage">${g.phase==='board'?board(r,h):g.final?final(r,h,me,ps):question(r,h,me,ps)}</section>
@@ -169,5 +176,6 @@ export function manage(r){
     ${note('Нажми на счёт игрока, чтобы его изменить.')}
     <div class="roster">${guests(r).map(p=>person(r,p,
       (r.g.phase==='board' && p.id!==r.g.chooser && p.online?btn('turn:'+p.id,'Дать ход','plain'):'')+btn('fix:'+p.id,tally(p.score),'edit'))).join('')}</div>
-    ${r.g.phase==='board'?btn('askAdvance',r.g.round?'Перейти к финалу':'Перейти во второй раунд','plain'):''}`;
+    ${r.g.phase==='board'?btn('askAdvance',r.g.round?'Перейти к финалу':'Перейти во второй раунд','plain'):''}
+    ${btn('askLobby',icon('undo')+'Сменить игру','tool')}`;
 }

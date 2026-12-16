@@ -5,6 +5,22 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { start, act, view } from './game.js';
+import { startBluff, actBluff, viewBluff } from './bluff.js';
+import { gunzipSync } from 'node:zlib';
+
+function loadSituations() {
+  const blob=process.env.BLUFF_PACK;
+  if (!blob && process.env.NODE_ENV!=='production') {
+    return Array.from({length:50},(_,i)=>'Ситуация '+(i+1)+'. Что бы я сказал?');
+  }
+  try {
+    const list=JSON.parse(gunzipSync(Buffer.from(blob,'base64'),{maxOutputLength:128*1024}).toString('utf8'));
+    if(Array.isArray(list) && list.length===50 && new Set(list.map(s=>s.trim())).size===50 &&
+      list.every(s=>typeof s==='string' && s.trim() && s.length<=300))return list;
+  }catch{}
+  throw new Error('BLUFF_PACK must contain 50 distinct prompts');
+}
+const prompts=loadSituations();
 
 const { PORT=3000, HOST_PIN='', DATA_DIR='data', PUBLIC_ORIGIN='' }=process.env;
 if(process.env.NODE_ENV==='production'&&!HOST_PIN){
@@ -16,6 +32,7 @@ const ttl=48*3600*1000;
 const file=code=>join(dir,code+'.json');
 for (const name of fs.readdirSync(dir).filter(n=>/^\d{6}\.json$/.test(n))) {
   const r=JSON.parse(fs.readFileSync(join(dir,name)));
+  r.mode??='quiz'; r.count??=10;
   r.people.forEach(p=>p.online=false);
   rooms.set(r.code,r);
 }
@@ -45,7 +62,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   const path=req.url.split('?')[0];
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)};
-  if(path==='/config') return send('application/json',JSON.stringify({pin:!!HOST_PIN}));
+  if(path==='/config') return send('application/json',JSON.stringify({pin:!!HOST_PIN,games:['quiz','bluff'],situations:prompts.length}));
   const qr=/^\/qr\/(\d{6})$/.exec(path);
   if(qr){
     try {
@@ -77,7 +94,8 @@ function broadcast(r){
       continue;
     }
     send(ws,{type:'state',code:r.code,host:r.host,me:ws.id,token:person.token,step:r.step,limit:r.limit,
-      people:r.people.map(({token,...p})=>p),g:r.g && view(r,ws.id),
+      mode:r.mode,count:r.count,people:r.people.map(({token,...p})=>p),
+      g:r.g && (r.mode==='bluff'?viewBluff(r,ws.id):view(r,ws.id)),
       undo:ws.id===r.host && !!r.undo});
   }
 }
@@ -99,7 +117,8 @@ function enter(ws,msg){
     do {code=String(randomInt(100000,1000000))} while(rooms.has(code));
     const limit=msg.limit??8;
     check(Number.isInteger(limit)&&limit>=1&&limit<=12,'Выберите от 1 до 12 игроков');
-    r={code,people:[],limit,step:0,g:null,host:null};
+    r={code,people:[],limit,step:0,g:null,host:null,mode:msg.mode==='bluff'?'bluff':'quiz',count:10};
+    if(r.mode==='bluff')r.limit=Math.max(2,r.limit);
   } else {
     if(typeof msg.code!=='string' || !rooms.has(msg.code)){
       misses.set(ws.ip,(misses.get(ws.ip)||0)+1);
@@ -144,16 +163,31 @@ function apply(ws,m){
   if(!r.g){
     check(host);
     switch(m.type){
-      case 'start': start(r,m.id);break;
+      case 'mode':
+        check(['quiz','bluff'].includes(m.mode));
+        r.mode=m.mode;
+        if(r.mode==='bluff')r.limit=Math.max(2,r.limit);
+        break;
+      case 'rounds':
+        check(r.mode==='bluff' && [5,10,15,25,50].includes(m.count));
+        r.count=m.count;
+        break;
+      case 'start':
+        if(r.mode==='bluff')startBluff(r,r.count,prompts);
+        else start(r,m.id);
+        break;
       case 'transfer':check(target?.online);r.host=m.id;break;
       case 'kick':check(target);r.people=r.people.filter(x=>x!==target);break;
-      case 'limit':check(Number.isInteger(m.limit)&&m.limit>=1&&m.limit<=12&&m.limit>=r.people.length-1,'В комнате уже больше игроков');r.limit=m.limit;break;
+      case 'limit':check(Number.isInteger(m.limit)&&m.limit>=(r.mode==='bluff'?2:1)&&m.limit<=12&&m.limit>=r.people.length-1,'Проверьте количество мест');r.limit=m.limit;break;
       default:check(false);
     }
     r.step++;
-  } else if(m.type==='restart'){
-    check(host && r.g.phase==='finished');
+  } else if(m.type==='restart'||m.type==='backLobby'){
+    check(host && (m.type==='backLobby'||r.g.phase==='finished'));
     r.g=null;r.undo=null;r.step++;r.people.forEach(p=>p.score=0);
+  } else if(r.mode==='bluff'){
+    actBluff(r,id,m);
+    if(!['line','guess'].includes(m.type))r.step++;
   } else if(m.type==='undo'){
     check(host && r.undo);
     r.g=r.undo.g;

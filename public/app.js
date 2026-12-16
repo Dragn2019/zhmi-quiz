@@ -1,12 +1,13 @@
 import {icon,ava,esc,button as btn,names,rules,disabled} from './ui.js';
 import {renderRoom,manage} from './room.js';
+import {gamePicker,bluffRules} from './bluff-ui.js';
 
 const $=s=>document.querySelector(s), root=$('#root'), dialog=$('#dialog');
 const read=(key,scope=localStorage)=>{try{return JSON.parse(scope.getItem(key))}catch{return null}};
 function store(key,obj,scope=localStorage){try{scope.setItem(key,JSON.stringify(obj))}catch{}}
 let room=null, ws, pin=false, muted=!!read('mute'), ctx, reconnect, wait=500, notifyTimer;
 let invite=new URL(location.href).searchParams.get('room');
-const draft={name:read('name')||'',code:/^\d{6}$/.test(invite)?invite:'',avatar:read('avatar')||0,limit:8,mode:'join'};
+const draft={name:read('name')||'',code:/^\d{6}$/.test(invite)?invite:'',avatar:read('avatar')||0,limit:8,mode:'join',game:'quiz'};
 let session=read('seat',sessionStorage);
 if(invite && session?.code!==invite)session=null;
 const remember=()=>read('last');
@@ -29,6 +30,11 @@ function sound(freq,duration=.12,delay=0){
   osc.connect(vol);vol.connect(ctx.destination);osc.start(now);osc.stop(now+duration);
 }
 function play(phase){
+  if(room.g?.mode==='bluff'){
+    const notes={compose:[440,659],vote:[660,880,660],reveal:[392,523,659,784],finished:[523,659,784,1047,1319]};
+    notes[phase]?.forEach((v,i)=>sound(v,.32,i*.095));
+    return;
+  }
   if(phase==='open'){sound(750);sound(990,.16,.08)}
   if(phase==='answer')sound(420,.25);
   if(['cat','auction','finished','bet'].includes(phase)) [523,659,784,1047].forEach((v,i)=>sound(v,.4,i*.1));
@@ -48,23 +54,26 @@ function modal(markup,kind=''){
 function confirmAction(title,text,label,action,cls='primary'){
   modal('<h2>'+title+'</h2><p>'+text+'</p><div class="row">'+btn('cancel','Отмена')+btn(action,label,cls)+'</div>','confirm');
 }
+function hero(){
+  const bluff=draft.mode==='create' && draft.game==='bluff';
+  return `<div class="badge">${icon('cake')} Две игры на день рождения</div>
+    <h1>${bluff?'Я такого<br>не <span>говорил!</span>':'Кто знает<br>меня <span>лучше?</span>'}</h1>
+    <img class="star${bluff?' talk':''}" src="/${bluff?'bluff':'star'}.svg" alt="">`;
+}
 function home(){
   const create=draft.mode==='create';
   $('#exit').hidden=true;
   const last=remember();
   root.className='home';
   root.innerHTML=`
-    <section class="intro">
-      <div class="badge">${icon('cake')} Квиз на день рождения</div>
-      <h1>Кто знает<br>меня <span>лучше?</span></h1>
-      <img class="star" src="/star.svg" alt="">
-    </section>
-    <section class="card entry">
+    <section class="intro">${hero()}</section>
+    <section class="card entry${create?' creating':''}">
       <div class="tabs">
         ${btn('joinTab',icon('login')+'Войти в игру',create?'':'selected','aria-pressed="'+!create+'"')}
         ${btn('createTab',icon('plus')+'Создать игру',create?'selected':'','aria-pressed="'+create+'"')}
       </div>
       <form id="enter">
+        ${create?gamePicker(draft.game,true,true):''}
         <fieldset><legend>Выбери аватар</legend>
           <div class="avatars">${names.map((n,i)=>`<label class="choice" title="${n}"><input type="radio" name="avatar" aria-label="${n}" value="${i}" ${draft.avatar===i?'checked':''}>${ava(i)}<b>${icon('check')}</b></label>`).join('')}</div>
         </fieldset>
@@ -79,15 +88,32 @@ function home(){
 }
 function redraw(previous){
   $('#exit').hidden=false;
-  const before=previous?.g?.phase, after=room.g?.phase, changed=before!==after;
-  if(changed && after){play(after);window.scrollTo(0,0)}
+  const before=previous?.g?.phase, after=room.g?.phase;
+  const changed=before!==after||room.g?.mode==='bluff' && previous?.step!==room.step;
+  if(changed){if(after)play(after);window.scrollTo(0,0)}
   if(dialog.open && dialog.dataset.kind && (changed || previous?.step!==room.step || previous?.host!==room.host))dialog.close();
+  // Keep the live textarea (and the mobile keyboard) in place on other players' updates.
+  if(!changed && after==='compose' && !room.g.mine && $('#lineText')){
+    const next=document.createElement('template');
+    next.innerHTML=renderRoom(room);
+    for(const selector of ['.bluffFooter','.scores'])$(selector).replaceWith(next.content.querySelector(selector));
+    root.querySelector(':scope > .message')?.remove();
+    const banner=next.content.querySelector('.message');
+    if(banner)root.prepend(banner);
+    return;
+  }
   // Other players can finish or disconnect while a wager or final answer is being typed.
   const field=!changed && root.querySelector('#amount, #text');
   const focused=field && document.activeElement===field;
   const first=$('#first')?.value;
   root.className='inside';
   root.innerHTML=renderRoom(room,first);
+  if(changed && room.g?.mode==='bluff')root.querySelector('.scenario, .winner')?.classList.add('pop');
+  if($('#lineText')){
+    const pending=read('reply',sessionStorage);
+    if(pending?.key===replyKey())$('#lineText').value=pending.value;
+    countLetters();
+  }else store('reply',null,sessionStorage);
   if(field){
     const target=document.getElementById(field.id);
     if(!target)return;
@@ -98,13 +124,17 @@ function redraw(previous){
     }
   }
 }
+const replyKey=()=>[room.code,room.me,room.step].join('/');
+function countLetters(){
+  $('#letters').textContent=$('#lineText').value.length+' / 180';
+}
 function send(type,props={}){
   if(ws?.readyState!==1){toast('Ждём подключения к серверу');connect();return}
   ws.send(JSON.stringify({type,step:room?.step,...props}));
 }
 function clearSeat(forget=true){
   if(forget && session?.token===remember()?.token)store('last',null);
-  store('seat',null,sessionStorage);room=null;session=null;
+  store('seat',null,sessionStorage);store('reply',null,sessionStorage);room=null;session=null;
   dialog.close();root.inert=false;$('#net').hidden=true;history.replaceState(null,'','/');draft.code='';invite=null;draft.mode='join';home();
 }
 function update(event){
@@ -169,8 +199,12 @@ document.addEventListener('input',e=>{
   if(field.name==='name')draft.name=field.value;
   if(field.name==='code')draft.code=field.value=field.value.replace(/\D/g,'').slice(0,6);
   if(field.name==='avatar')draft.avatar=+field.value;
+  if(field.id==='lineText'){
+    countLetters();store('reply',{key:replyKey(),value:field.value},sessionStorage);
+  }
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='rounds')send('rounds',{count:+e.target.value});
   if(e.target.id==='capacity'){
     if(+e.target.value < room.people.length-1){
       toast('В комнате уже больше игроков');
@@ -184,8 +218,12 @@ document.addEventListener('submit',e=>{
   if(e.target.getAttribute('id')==='enter'){
     if(!data.name.trim())return toast('Введи имя');
     if(draft.mode==='join'&&data.code.length!==6)return toast('В коде комнаты 6 цифр');
-    send(draft.mode,{...data,avatar:+data.avatar,limit:draft.limit});
+    send(draft.mode,{...data,avatar:+data.avatar,limit:draft.limit,mode:draft.game});
   }else if(e.target.getAttribute('id')==='start')send('start',{id:data.id});
+  else if(e.target.getAttribute('id')==='line'){
+    if(!data.text.trim())return toast('Напиши ответ');
+    send('line',{text:data.text});
+  }
   else if(e.target.getAttribute('id')==='submit')send('submit',{text:data.text});
   else if(e.target.getAttribute('id')==='fix'){send('score',{id:data.id,amount:+data.amount});dialog.close()}
   else send(e.target.id,{amount:+data.amount});
@@ -206,7 +244,20 @@ document.addEventListener('click',e=>{
   const [a,id,arg]=b.dataset.do.split(':');
   if(a==='cancel'){dialog.close();return}
   if(dialog.open && dialog.contains(b))dialog.close();
-  if(a==='rules')return modal(rules+btn('cancel','Понятно','primary large'));
+  if(a==='rules'||a==='ruleTab'){
+    const game=id||room?.mode||draft.game;
+    const tabs='<div class="ruleTabs">'+btn('ruleTab:quiz','Викторина',game==='quiz'?'accent':'')+btn('ruleTab:bluff','Блеф',game==='bluff'?'accent':'')+'</div>';
+    return modal(tabs+(game==='bluff'?bluffRules:rules)+btn('cancel','Понятно','primary large'),'rules');
+  }
+  if(a==='choose'){
+    draft.game=id;
+    if(id==='bluff')draft.limit=Math.max(draft.limit,2);
+    $('#lim').value=draft.limit;
+    $('.intro').innerHTML=hero();
+    $('.gamePicker').outerHTML=gamePicker(id,true,true);
+    $('[data-do="choose:'+id+'"]').focus({preventScroll:true});
+    return;
+  }
   if(a==='sound'){muted=!muted;store('mute',muted);displaySound();unlock();sound(750);return}
   if(a==='return' && remember()){
     session=remember();
@@ -218,11 +269,22 @@ document.addEventListener('click',e=>{
     draft.mode=a==='joinTab'?'join':'create';home();return;
   }
   if(a==='less'||a==='more'){
-    draft.limit=choose(draft.limit+(a==='less'?-1:1),12);$('#lim').value=draft.limit;return;
+    draft.limit=Math.max(draft.game==='bluff'?2:1,choose(draft.limit+(a==='less'?-1:1),12));$('#lim').value=draft.limit;return;
   }
   if(!room)return;
   const p=room.people.find(x=>x.id===id);
   switch(a){
+    case 'mode':if(id!==room.mode)send('mode',{mode:id});return;
+    case 'askLobby':return confirmAction('Вернуться в комнату?','Игра закончится, счёт обнулится. Все останутся в комнате, и ты сможешь выбрать игру.','В комнату','backLobby');
+    case 'askSkip':return confirmAction('Пропустить ситуацию?',room.g.number===room.g.count?'Последний раунд закроется без очков. Сразу покажем итоги.':'За этот раунд никто не получит очков. Все увидят следующую ситуацию.','Пропустить','skip');
+    case 'askBallot':return confirmAction('Открыть голосование?','Не все отправили ответы. Те, кто не успел, смогут проголосовать.','Открыть','ballot');
+    case 'askShow':return confirmAction('Раскрыть авторов?','Есть игроки, которые ещё не проголосовали. Учтём только принятые голоса.','Раскрыть','show');
+    case 'askEnd':return confirmAction('Подвести итоги?','Оставшиеся ситуации пропустим. Победит тот, у кого сейчас больше очков.','Завершить','endBluff');
+    case 'askGuess':{
+      const option=room.g.options.find(o=>o.key===id);
+      return confirmAction('Это ответ ведущего?','«'+esc(option.text)+'»','Голосую!','guess:'+id);
+    }
+    case 'guess':return send(a,{key:id});
     case 'exit':return confirmAction('Выйти из комнаты?',room.g||room.me===room.host?'С этого устройства можно будет вернуться в игру.':'Твоё место освободится для другого игрока.','Выйти','leave');
     case 'link':return copy(location.origin+'/?room='+room.code);
     case 'copy':return copy(room.code);
@@ -236,7 +298,7 @@ document.addEventListener('click',e=>{
     case 'askClose':return confirmAction('Раскрыть ответ?','Вопрос закроется без дополнительных баллов.','Раскрыть','close');
     case 'askWrite':return confirmAction('Завершить ставки?','Тем, кто не успел, будет назначена ставка 1 балл.','Открыть вопрос','write');
     case 'askJudge':return confirmAction('Закрыть приём ответов?','Кто не ответил, потеряет свою ставку.','Закрыть приём','judge');
-    case 'askRestart':return confirmAction('Сыграть заново?','Счёт обнулится. Вопросы останутся прежними.','В комнату','restart');
+    case 'askRestart':return confirmAction('Сыграть ещё раз?','Счёт обнулится. В комнате можно выбрать другую игру.','В комнату','restart');
     case 'grade':return send(a,{correct:id==='yes'});
     case 'mark':return send(a,{id,correct:arg==='yes'});
     case 'price':return send(a,{amount:+id});
