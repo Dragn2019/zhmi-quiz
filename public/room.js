@@ -1,6 +1,7 @@
 import {icon,ava,esc,button as btn,levels,disabled} from './ui.js';
 import {gamePicker,renderBluff} from './bluff-ui.js';
 import {renderWho} from './who-ui.js';
+import {renderBongo,bongoSettings} from './bongo-ui.js';
 import {renderDare} from './dare-ui.js';
 
 const byId=(r,id)=>r.people.find(p=>p.id===id);
@@ -15,7 +16,12 @@ function person(r,p,end='',cls=''){
   return `<div class="person ${cls} ${p.online?'':'offline'}">${ava(p.avatar)}<div class="pname">${esc(p.name)}${p.id===r.me?' <small>(ты)</small>':''}${p.online?'':'<small class="away">Нет связи</small>'}</div>${end}</div>`;
 }
 function lobby(r,h,first){
-  const all=guests(r), online=all.filter(p=>p.online);
+  const bongo=r.mode==='bongo';
+  const all=guests(r), players=all.filter(p=>!p.spectator), online=players.filter(p=>p.online);
+  const me=byId(r,r.me);
+  const role=bongo && !h?btn('bongoRole:'+me.id,me.spectator?'Стать игроком':'Перейти в зрители','tool',
+    disabled(me.spectator && players.length>=r.limit)):'';
+  const count=bongo?(players.length+1)+' / '+(r.limit+1):all.length+' / '+r.limit;
   const bluff=r.mode==='bluff', poll=r.mode==='who', dare=r.mode==='dare', need=r.mode==='quiz'?1:2;
   const disclosure=`<label>Итоги голосования<select id="disclosure"><option value="secret">Анонимно</option><option value="open" ${r.revealVotes?'selected':''}>С именами</option></select></label>`;
   const pack=`<label class="packChoice">Вопросы<select id="whoPack"><option value="spicy">Погорячее 18+</option><option value="classic" ${!r.spicy?'selected':''}>Классика</option></select></label>`;
@@ -37,20 +43,20 @@ function lobby(r,h,first){
       ${btn('link',icon('link')+'Скопировать ссылку','accent large')}
     </section>
     <section class="card waiting">
-      ${header('Участники',tag(all.length+' / '+r.limit))}
+      ${header(bongo?'Игроки':'Участники',tag(count))}
       ${person(r,byId(r,r.host),tag(icon('crown')+'Ведущий','yellow'),'host')}
       <div class="roster">
-        ${all.map(p=>person(r,p,h?btn('member:'+p.id,icon('more'),'plain','aria-label="Настроить игрока '+esc(p.name)+'"'):'')).join('')}
-        ${all.length?'':'<div class="empty"><img src="'+(dare?'/dare.svg':poll?'/who.svg':bluff?'/bluff.svg':'/star.svg')+'" alt="">Ждём игроков…</div>'}
+        ${all.map(p=>person(r,p,(p.spectator?tag('Зритель'):'')+(h?btn('member:'+p.id,icon('more'),'plain','aria-label="Настроить игрока '+esc(p.name)+'"'):''))).join('')}
+        ${all.length?'':'<div class="empty"><img src="'+(bongo?'/bongo.svg':dare?'/dare.svg':poll?'/who.svg':bluff?'/bluff.svg':'/star.svg')+'" alt="">Ждём игроков…</div>'}
       </div>
       ${h?`<form id="start" class="stack">
-        <div class="slots"><label>Мест<select id="capacity">${levels(r.limit,need)}</select></label>
-        ${dare?dareRounds:poll?disclosure:bluff?rounds:firstTurn}</div>
+        ${bongo?bongoSettings(r,h,online.length):`<div class="slots"><label>Мест<select id="capacity">${levels(r.limit,need)}</select></label>
+        ${dare?dareRounds:poll?disclosure:bluff?rounds:firstTurn}</div>`}
         ${dare?darePack:poll?pack:''}
         ${details}
         ${bluff?note(online.length<need?'Для старта нужны хотя бы два игрока на связи.':'Ты пишешь свой ответ, а друзья пытаются тебя скопировать.'):''}
         <button class="primary large" ${disabled(online.length<need)}>Начать игру ${icon('arrow')}</button>
-      </form>`:msg('Ждём старта от ведущего')+details+(bluff?note('Раундов в игре · '+r.count+'. Придумай ответ от лица ведущего и попробуй обмануть друзей.'):'')}
+      </form>`:(bongo?bongoSettings(r,h,online.length)+role:'')+msg('Ждём старта от ведущего')+details+(bluff?note('Раундов в игре · '+r.count+'. Придумай ответ от лица ведущего и попробуй обмануть друзей.'):'')}
     </section>
   </div>`;
 }
@@ -172,8 +178,9 @@ function final(r,h,me,players){
 }
 export function renderRoom(r,first){
   const h=r.me===r.host, me=byId(r,r.me), g=r.g, ps=guests(r);
-  const banner=!byId(r,r.host).online?msg('Ведущий не в сети. Ждём возвращения…'):'';
+  const banner=!byId(r,r.host).online?msg(g?.mode==='bongo' && !g.paused && g.clockMs?'Ведущий не в сети. Таймер продолжает идти.':'Ведущий не в сети. Ждём возвращения…'):'';
   if(!g)return banner+lobby(r,h,first);
+  if(g.mode==='bongo')return banner+renderBongo(r);
   if(g.mode==='dare')return banner+renderDare(r);
   if(g.mode==='who')return banner+renderWho(r);
   if(g.mode==='bluff')return banner+renderBluff(r,scoreboard(r,ps));

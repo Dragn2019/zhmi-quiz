@@ -1,0 +1,209 @@
+/* The fifth game keeps the same room, fonts and controls as the other four. */
+.inside .gamePicker{grid-template-columns:repeat(5,minmax(0,1fr))}
+.compact .gameChoice:last-child,#dialog .ruleTabs button:last-child{grid-column:1/-1}
+.compact .gameChoice:last-child{gap:10px}
+.compact .gameChoice:last-child small{display:inline;margin:0 0 0 10px;font-size:12px}
+.compact .gameChoice:last-child strong{display:inline}
+.compact .gameChoice:last-child i{display:grid}
+.empty img[src="/bongo.svg"]{width:112px}
+.bongoHero h1{font-size:clamp(35px,4.18vw,60px);letter-spacing:-.05em}
+.bongoHero p{max-width:23em;font-size:clamp(17px,1.56vw,22px);margin-top:14px;font-weight:750}
+.bongoHero .star{width:94%;margin-top:28px}
+.asSpectator,.bongoBis{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
+.asSpectator input,.bongoBis input{width:23px;height:23px;flex-shrink:0;accent-color:var(--purple);margin:0;cursor:pointer}
+.bongoSets,.bongoInfo{margin:18px 0 0}
+.bongoInfo{background:#f6f2ff;padding:17px;border-radius:14px;margin-bottom:12px}
+.bongoInfo p,.bongoSets p{margin-top:9px}
+.bongoSets>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.bongoPack{font-size:15px;min-height:45px;padding:8px;gap:6px;border-radius:12px}
+.bongoPack:last-child{grid-column:1/-1}
+.bongoPack svg{width:17px;height:17px}
+.bongoPack[aria-pressed=true],.bongoPack[aria-pressed=true]:hover{background:var(--yellow);box-shadow:2px 3px var(--ink)}
+.bongoSlots{margin-top:0;grid-template-columns:1fr 1.65fr}
+.bongoSlots label{font-size:15px}
+.bongoSlots select{height:46px}
+.bongoGame{--tone:#b4f4de;max-width:1110px;margin:auto}
+.bongoGame.round2{--tone:#ffc6dd}
+.bongoGame.round3{--tone:#ffe681}
+.bongoTitle span{color:var(--purple)}
+.bongoTitle .note{margin-top:5px}
+.bongoGame .tool{min-height:44px}
+.bongoGame .scores .person{gap:8px;flex-wrap:nowrap}
+.bongoStandings>.note{margin-top:15px}
+.bongoGame .scores .pts{font-size:14px}
+.bongoGame .scores .avatar{width:32px}
+.bongoRound,.bongoWin{display:flex;align-items:center;gap:18px}
+.bongoRound{justify-content:space-between;margin-bottom:16px}
+.bongoRound h3{margin-top:9px;font-size:clamp(20px,2.1vw,30px)}
+.bongoRound .tag+.tag{margin-left:7px;background:var(--tone)}
+.bongoGame .whoClock{width:76px}
+.bongoGame .whoClock b{font-size:22px}
+.bongoTask{background:var(--tone);border:var(--line);border-radius:19px;padding:21px;display:flex;align-items:center;gap:12px}
+.bongoTask>div{flex:1}
+.bongoTask img{width:23%;max-width:148px}
+.bongoTask .tag,.bongoDuelHead .tag,.bongoWin .tag{background:white;border:2px solid var(--ink);margin-bottom:11px}
+.bongoTask h2,.bongoDuelHead h2{font-size:clamp(19px,1.8vw,26px);line-height:1.32;text-wrap:pretty}
+#bongoReply{margin-top:22px}
+#bongoReply legend{margin-bottom:10px;font-size:18px}
+#bongoReply fieldset[disabled]{opacity:.64}
+#bongoText{display:block;min-height:108px;resize:vertical;font-size:18px;padding-bottom:30px}
+.bongoLine{position:relative;margin:0 0 10px}
+.bongoLine b{position:absolute;left:11px;top:50%;transform:translateY(-50%);background:var(--tone);color:var(--ink);font:700 14px var(--title);border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
+.bongoLine input{padding-left:46px}
+.bongoSend{display:flex;gap:14px;align-items:center;margin-top:16px}
+.bongoSend .primary{flex:1;font-size:17px;min-height:52px}
+.bongoSend .plain{min-height:44px}
+.bongoProgress:not(:empty){margin-top:24px;font-size:15px}
+.bongoWait{display:grid;justify-items:center;gap:10px;text-align:center;padding:18px 0}
+.bongoWait img{width:min(230px,70%);margin-bottom:8px}
+.bongoWait .note{font-size:17px}
+.bongoTools{display:flex;gap:14px;max-width:calc(100% - clamp(245px,23vw,300px) - 24px);justify-content:center;align-items:center;margin:20px auto 0 0}
+.bongoTools .tool{background:#fff;box-shadow:2px 2px var(--ink)}
+.bongoGame:has(.bongoBoard) .bongoTools{margin-inline:auto}
+.bongoDuelHead,.bongoWin{padding:18px 20px;background:var(--tone);border:var(--line);border-radius:18px}
+.bongoHint{font:700 clamp(16px,1.5vw,20px)/1.35 var(--title);text-align:center;margin:24px auto 15px;letter-spacing:-.03em}
+.bongoPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.bongoSide{display:grid;grid-template-rows:1fr auto;min-width:0}
+.bongoChoice{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:13px;width:100%;padding:16px 18px 22px;min-height:165px;border:var(--line);box-shadow:4px 5px var(--ink);border-radius:20px;background:#ffe0eb;overflow-wrap:anywhere}
+.bongoSide:nth-child(2) .bongoChoice{background:#ccf7ec}
+.bongoChoice.best,.bongoChoice.picked{outline:3px solid var(--purple);outline-offset:3px}
+.bongoLetter{font:700 15px var(--title);display:inline-flex;align-self:start;align-items:center;gap:6px;background:#fff;padding:6px 10px;border:2px solid var(--ink);border-radius:12px}
+.bongoLetter svg{width:17px;height:17px}
+.picked .bongoLetter{background:var(--purple);color:white}
+.best .bongoLetter{background:var(--yellow);color:var(--ink)}
+.bongoJoke{flex:1;display:grid;align-content:center;font-size:clamp(19px,1.85vw,27px);font-weight:800;line-height:1.3;text-align:center;gap:10px;overflow-wrap:anywhere;min-width:0}
+.bongoJoke>span{display:block;min-width:0}
+.triple .bongoJoke{text-align:left;font-size:clamp(17px,1.58vw,23px)}
+.triple .bongoJoke span{display:grid;grid-template-columns:18px minmax(0,1fr);gap:7px}
+.triple .bongoJoke small{font-weight:800;opacity:.65}
+.bongoBis{width:fit-content;margin:22px auto 0;padding:10px 18px;background:#f4f0ff;border-radius:16px;font-weight:750}
+.bongoBis:has(:checked){background:var(--yellow)}
+.bongoBis small{display:block;color:#575164;font-size:13px}
+.bongoCredits{text-align:center;margin-top:20px}
+.bongoCredits .row{justify-content:center;gap:8px}
+.bongoCredits .avatar,.botFace{width:34px}
+.bongoCredits .gain{font-size:15px}
+.bongoCredits .note{margin:7px auto}
+.bongoFans{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.bongoFans span{background:#f0ebff;padding:4px 9px;border-radius:10px;font-size:14px}
+.bongoFans b{color:#6033bc}
+.bongoBoard{max-width:710px;margin:auto}
+.bongoBoard>.note{margin:18px 0;font-size:17px}
+.bongoBoard .roster{margin-top:18px}
+.bongoBoard .large{margin-top:24px}
+.bongoWin>svg{width:70px;height:70px;fill:var(--yellow);flex-shrink:0}
+.bongoChamps{font-size:clamp(22px,2.5vw,37px);margin:24px 0;color:#6033bc;text-align:center}
+@media (hover:hover){
+  .bongoGame button.bongoChoice:hover{transform:translateY(-3px);background:#fff3b7;box-shadow:4px 7px var(--ink)}
+  button.bongoPack:hover,.bongoTools button:hover{transform:translateY(-2px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .bongoHero .star,.bongoChamps,.bongoChoice.best .bongoLetter{animation:appear .38s ease-out}
+}
+@media(max-width:1050px){
+  .inside .gameChoice strong{font:800 15px/1.2 Manrope}
+  .inside .gamePicker{gap:11px}
+  .compact .gameChoice:last-child small{display:none}
+}
+@media(max-width:960px){
+  .bongoTools{max-width:100%}
+  .bongoGame .scores .person{gap:6px}
+}
+@media(max-width:800px){
+  .inside .gamePicker{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inside .gameChoice:last-child{grid-column:1/-1;justify-content:start;padding-left:14px;gap:14px}
+  .inside .gameChoice:last-child img{width:58px}
+  .inside .gameChoice:last-child small{display:block;margin-top:3px}
+  .bongoHero h1{font-size:min(6.6vw,36px)}
+  .bongoHero p{font-size:14px;width:62%;margin-top:8px}
+  .intro .bongoHero .star{width:33%;right:-1%;bottom:3%;margin:0}
+  .compact .gameChoice:last-child small{display:inline;font-size:11px}
+  .bongoStage,.bongoBoard{padding:18px}
+  .bongoGame .whoClock{width:66px}
+  .bongoGame .whoClock b{font-size:19px}
+  .bongoGame .whoClock:before{inset:5px}
+  .bongoTitle h2{font-size:21px}
+  .bongoTask{padding:16px}
+  .bongoChoice{padding:14px;min-height:135px}
+  .bongoWin h2{font-size:20px}
+}
+@media(max-width:600px){
+  .inside .gameChoice strong{font-size:14px}
+  .bongoGame .gameTop{gap:10px}
+  .bongoGame .gameTop .row{gap:7px}
+  .bongoGame .gameTop .row button{padding:6px 10px}
+  .bongoTask img{display:none}
+  .bongoRound{margin-bottom:13px}
+  .bongoRound .tag{font-size:12px;padding:6px 8px}
+  .bongoTask h2,.bongoDuelHead h2{font-size:18px}
+  .bongoDuelHead{padding:14px}
+  .bongoPair{grid-template-columns:minmax(0,1fr);gap:14px}
+  .bongoSide{gap:3px}
+  .bongoChoice{flex-direction:row;align-items:center;min-height:92px;gap:10px;border-radius:15px;box-shadow:2px 3px var(--ink);padding:13px}
+  .bongoJoke{text-align:left;font-size:18px}
+  .bongoLetter{align-self:center;font-size:13px;padding:5px 8px}
+  .picked .bongoLetter{font-size:0;gap:0}
+  .bongoCredits{margin-top:8px}
+  .bongoCredits .avatar{width:27px}
+  .bongoHint{margin:18px auto 12px}
+  .bongoSend{flex-direction:column;gap:9px}
+  .bongoSend .primary{width:100%;min-height:50px}
+  .bongoProgress:not(:empty){margin-top:16px}
+  .bongoWin{gap:12px;padding:14px}
+  .bongoWin>svg{width:46px;height:46px}
+  .bongoGame .scores .roster{grid-template-columns:1fr}
+  .bongoTools{gap:8px}
+  .bongoGame .playarea{display:contents}
+  .bongoGame{display:flex;flex-direction:column}
+  .bongoGame .scores{order:2;margin-top:20px}
+}
+@media(max-width:420px){
+  .compact .gameChoice:last-child small{display:none}
+  .bongoPack{font-size:14px}
+  .bongoSlots{gap:10px}
+  .bongoSlots select{padding-inline:7px;font-size:15px}
+  .bongoTitle .note{font-size:13px}
+  .bongoStage,.bongoBoard{padding:14px}
+  .bongoRound h3{font-size:17px}
+  .bongoGame .gameTop .row{width:100%;justify-content:space-between}
+  .bongoTools button{padding:8px}
+  .bongoSend .primary{font-size:15px}
+  .bongoTask h2,.bongoDuelHead h2{font-size:17px}
+}
+@media(max-width:360px){
+  .bongoHero .badge{font-size:11px}
+  .bongoRound{gap:5px}
+  .bongoRound .tag{padding:4px 5px}
+  .bongoGame .whoClock{width:56px}
+  .bongoGame .whoClock b{font-size:16px}
+  .bongoPack{font-size:13px;padding:6px}
+  .bongoSlots label{font-size:13px}
+  .inside .gameChoice strong{font-size:12px}
+}
+/* Leave the create action in reach even with a password and all five games. */
+@media(min-width:801px){
+  .home:has(.creating){padding:6px 0 30px}
+  .entry.creating{padding-block:20px}
+  .creating .tabs{margin-bottom:14px}
+  .creating #enter{gap:12px}
+  .creating .gameChoice{min-height:46px;padding:5px 8px}
+  .creating .input input,.creating .counter{height:48px;margin-top:0}
+  .creating .counter,.creating .input{margin-top:5px}
+  .creating #enter>.large{min-height:55px;margin-top:4px}
+  .creating .avatars{margin-top:8px}
+  .creating label,.creating legend{font-size:16px}
+}
+@media(max-width:800px){
+  .home:has(.bongoHero){gap:26px}
+  .bongoGame .gameTop .row:has(>button:only-child){width:auto}
+  .bongoGame .gameTop .row:has(>button:only-child) svg{display:inline}
+  .bongoGame:has(.bongoStage) .gameTop{flex-wrap:nowrap}
+  .bongoGame:has(.bongoStage) .gameTop .row{width:auto;justify-content:flex-end}
+  .bongoGame .gameTop .row .tool{white-space:nowrap;line-height:1}
+}
+@media(max-width:380px){
+  .bongoGame:has(.bongoStage) .gameTop .row:has(button+button){flex-direction:column;gap:4px}
+  .bongoGame .gameTop .row .tool{font-size:12px}
+  .bongoGame .gameTop .row:has(button+button) .tool{min-height:36px}
+  .bongoGame .gameTop .row .tool svg{display:none}
+}

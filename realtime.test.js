@@ -789,3 +789,219 @@ test('dare: all-pass round scores nothing, host competes under an independent re
   await phase('review');
   assert.ok(group.every(p => p.score(h.id) === 0 && p.game.answers === 20));
 });
+
+test('bongo: discovery, seats, spectator rotation and switching games in the same room', async t => {
+  const {url, peer, all} = await fixture(t);
+  const config = await (await fetch(url + '/config')).json();
+  assert.ok(config.games.includes('bongo'));
+  assert.equal((await fetch(url + '/bongo.json')).status, 404);
+  const h = await peer();
+  h.send('create', {name: 'Ведущий', pin: '1234', mode: 'bongo', limit: 12});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  assert.equal(h.state.mode, 'bongo');
+  assert.equal(h.state.limit, 7);
+  assert.equal(h.state.bongoPack, 'newyear');
+  assert.match(await (await fetch(url + '/qr/' + code + '?game=bongo')).text(), /<svg/);
+  h.send('limit', {limit: 2});
+  await all(s => s.limit === 2);
+  const a = await peer(), b = await peer();
+  a.send('join', {name: 'А', code});
+  b.send('join', {name: 'Б', code, spectator: true});
+  await all(s => s.people.length === 3);
+  await h.denied('start');
+  await h.denied('transfer', {id: b.id});
+  b.send('bongoRole', {id: b.id, spectator: false});
+  await all(s => s.people.every(p => !p.spectator));
+  const c = await peer();
+  await c.denied('join', {name: 'В', code});
+  c.send('join', {name: 'В', code, spectator: true});
+  const watching = id => all(s => s.people.length === 4 &&
+    s.people.filter(p => p.spectator).length === 1 && s.people.some(p => p.spectator && p.id === id));
+  await c.wait(s => !!s.me);
+  await watching(c.id);
+  await c.denied('bongoRole', {id: c.id, spectator: false});
+  await c.denied('bongoRole', {id: b.id, spectator: true});
+  h.send('bongoRole', {id: b.id, spectator: true});
+  await all(s => s.people.filter(p => p.spectator).length === 2);
+  c.send('bongoRole', {id: c.id, spectator: false});
+  await watching(b.id);
+  await a.denied('bongoSettings', {pack: 'chat', long: true});
+  await h.denied('bongoSettings', {pack: 'unknown', long: true});
+  h.send('bongoSettings', {pack: 'chat', long: true});
+  await all(s => s.bongoPack === 'chat' && s.bongoLong);
+  h.send('start');
+  await all(s => s.g?.phase === 'writeBongo');
+  assert.equal(h.game.clockMs, 180000);
+  assert.deepEqual(b.game.tasks, []);
+  assert.deepEqual(new Set(h.game.players), new Set([h.id, a.id, c.id]));
+  await b.denied('answerBongo', {id: h.game.tasks[0].id, backup: true});
+  await b.denied('bongoRole', {id: b.id, spectator: false});
+  await c.denied('nextBongo');
+  h.send('nextBongo');
+  await all(s => s.g.phase === 'revealBongo' && s.g.reason === 'empty');
+  h.send('backLobby');
+  await all(s => !s.g);
+  h.send('mode', {mode: 'bluff'});
+  await all(s => s.mode === 'bluff' && s.limit >= 3 && s.people.every(p => !p.spectator));
+  h.send('start');
+  await all(s => s.g?.phase === 'compose');
+  h.send('backLobby');
+  await all(s => !s.g);
+  h.send('mode', {mode: 'bongo'});
+  await all(s => s.mode === 'bongo');
+  for (const p of [h, a, b, c]) {
+    assert.equal(p.state.code, code);
+    assert.deepEqual(new Set(p.state.people.map(x => x.id)), new Set([h.id, a.id, b.id, c.id]));
+    assert.equal(p.state.bongoPack, 'chat');
+  }
+});
+
+test('bongo: private answers, late viewer, paused ballot recovery, eight duels and replay', async t => {
+  const {peer, all, restart} = await fixture(t);
+  const phase = name => all(s => s.g?.phase === name);
+  const h = await peer();
+  h.send('create', {name: 'Ведущий', pin: '1234', mode: 'bongo'});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  const a = await peer(), b = await peer();
+  a.send('join', {name: 'А', code});
+  b.send('join', {name: 'Б', code});
+  await all(s => s.people.length === 3);
+  const players = [h, a, b];
+  const scores = new Map(players.map(p => [p.id, 0]));
+  const prompts = new Set();
+  let viewer, botAppearances = 0;
+  h.send('start');
+  for (let round = 1; round <= 3; round++) {
+    await phase('writeBongo');
+    const final = round === 3;
+    const count = final ? 2 : 3;
+    assert.equal(h.game.count, count);
+    assert.equal(h.game.round, round);
+    if (viewer) assert.deepEqual(viewer.game.tasks, []);
+    const writeStep = h.state.step;
+    const submissions = players.flatMap((p, i) => {
+      assert.equal(p.game.tasks.length, final ? 1 : 2);
+      return p.game.tasks.map(({id, prompt}, j) => {
+        const lines = ['Реплика ' + [round, i, j].join('-')];
+        if (final) lines.push('Продолжение ' + i, 'Финал ' + i);
+        return {p, id, prompt, lines};
+      });
+    });
+    const first = submissions[0];
+    await a.denied('answerBongo', {id: first.id, backup: true});
+    // Both tasks from one player share the same step. Once everyone sees the
+    // ready marker, the text and task IDs must still be private.
+    for (const {p, id, lines} of submissions) if (p === h) p.send('answerBongo', {id, lines, step: writeStep});
+    await all(s => s.g.ready.includes(h.id));
+    assert.deepEqual(h.game.tasks[0].lines, first.lines);
+    for (const p of viewer ? [a, b, viewer] : [a, b]) {
+      const payload = JSON.stringify(p.state);
+      assert.ok(!payload.includes(first.lines[0]) && !payload.includes(first.id));
+      assert.ok(!payload.includes(h.state.token));
+    }
+    for (const {p, id, lines} of submissions) if (p !== h) p.send('answerBongo', {id, lines, step: writeStep});
+    await phase('voteBongo');
+    for (let n = 1; n <= count; n++) {
+      await phase('voteBongo');
+      assert.equal(h.game.number, n);
+      const {prompt, options} = h.game;
+      assert.ok(!prompts.has(prompt));
+      prompts.add(prompt);
+      if (!viewer) {
+        assert.equal(h.game.total, 1);
+        viewer = await peer();
+        await viewer.denied('join', {name: 'Зритель', code});
+        viewer.send('join', {name: 'Зритель', code, spectator: true});
+        await all(s => s.people.length === 4 && s.g?.total === 2);
+      }
+      const group = [...players, viewer];
+      const voters = group.filter(p => p.game.canVote);
+      assert.ok(voters.includes(viewer));
+      assert.equal(voters.length, h.game.total);
+      const authors = submissions.filter(s => s.prompt === prompt).map(s => s.p);
+      for (const p of group) {
+        assert.equal(p.game.canVote, !authors.includes(p));
+        assert.deepEqual(p.game.options, options);
+        assert.equal(p.game.mine, null);
+        assert.ok(!('duels' in p.game || 'tasks' in p.game || 'votes' in p.game));
+        for (const o of p.game.options) {
+          assert.deepEqual(Object.keys(o), ['lines']);
+          assert.equal(o.lines.length, final ? 3 : 1);
+        }
+        const payload = JSON.stringify(p.state);
+        for (const s of submissions) {
+          assert.ok(!payload.includes(s.id));
+          assert.equal(payload.includes(s.lines[0]), s.prompt === prompt);
+        }
+      }
+      const firstVote = prompts.size === 1;
+      if (firstVote) {
+        await authors[0].denied('pickBongo', {index: 0});
+        await viewer.denied('pickBongo', {index: 0, step: writeStep});
+        viewer.send('pickBongo', {index: 0, bis: true});
+        await all(s => s.g.voted === 1);
+        await a.denied('pauseBongo');
+        h.send('pauseBongo');
+        await all(s => s.g.paused);
+        const frozen = h.game.remainingMs;
+        await restart();
+        await all(s => s.people.every(p => p.online));
+        for (const p of group) {
+          assert.ok(p.game.paused && p.game.remainingMs === frozen);
+          assert.equal(p.game.mine, p === viewer ? 0 : null);
+          assert.equal(p.game.bisAvailable, p !== viewer);
+          assert.deepEqual(p.game.options, options);
+          assert.ok(p.state.people.every(x => x.score === 0));
+        }
+        await h.denied('nextBongo');
+        h.send('pauseBongo');
+        await all(s => !s.g.paused);
+        await viewer.denied('pickBongo', {index: 1});
+      }
+      for (const p of voters) if (p.game.canVote) p.send('pickBongo', {index: 0});
+      await phase('revealBongo');
+      const [winner, loser] = h.game.options;
+      assert.equal(h.game.reason, 'sweep');
+      assert.equal(winner.points, 1200 * round + (firstVote ? 150 : 0));
+      assert.equal(loser.points, 0);
+      assert.deepEqual(new Set(winner.voters), new Set(voters.map(p => p.id)));
+      assert.deepEqual(winner.bis, firstVote ? [viewer.id] : []);
+      for (const option of h.game.options) {
+        if (option.author === 'bot') {
+          assert.equal(round, 3);
+          botAppearances++;
+        } else {
+          const s = submissions.find(x => x.p.id === option.author && x.prompt === prompt);
+          assert.deepEqual(option.lines, s.lines);
+          scores.set(option.author, scores.get(option.author) + option.points);
+        }
+      }
+      for (const p of group) {
+        assert.deepEqual(p.game.options, h.game.options);
+        assert.equal(p.score(viewer.id), 0);
+        for (const [id, score] of scores) assert.equal(p.score(id), score);
+      }
+      h.send('nextBongo');
+    }
+    if (!final) {
+      await phase('boardBongo');
+      h.send('nextBongo');
+    }
+  }
+  await phase('finished');
+  assert.equal(prompts.size, 8);
+  assert.equal(botAppearances, 1);
+  await viewer.denied('restart');
+  h.send('restart');
+  await all(s => !s.g && s.people.every(p => p.score === 0));
+  h.send('start');
+  await phase('writeBongo');
+  assert.deepEqual(viewer.game.tasks, []);
+  assert.ok(viewer.game.bisAvailable);
+  for (const p of players) {
+    assert.equal(p.state.code, code);
+    assert.ok(p.game.tasks.every(task => !task.lines && !prompts.has(task.prompt)));
+  }
+});

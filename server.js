@@ -8,6 +8,7 @@ import { start, act, view } from './game.js';
 import { startBluff, actBluff, viewBluff } from './bluff.js';
 import { startWho, actWho, viewWho, tickWho, presenceWho, migrateWho } from './who.js';
 import { startDare, actDare, viewDare, tickDare, presenceDare } from './dare.js';
+import { startBongo, actBongo, viewBongo, tickBongo } from './bongo.js';
 import { gunzipSync } from 'node:zlib';
 
 function loadSituations() {
@@ -55,9 +56,24 @@ function loadDares(){
   throw new Error('DARE_PACK must contain two sets of 60 unique challenges');
 }
 const challenges=loadDares();
-const games=['quiz','bluff','who','dare'];
-const views={quiz:view,bluff:viewBluff,who:viewWho,dare:viewDare};
+const games=['quiz','bluff','who','dare','bongo'];
+const bongoPacks=['newyear','classic','chat','absurd','mix'];
+const playersIn=r=>r.people.filter(p=>!p.spectator).length;
+function configureSeats(r){
+  // Guest capacity in the other games includes everyone. Keep the whole
+  // group together when the host changes games.
+  if(r.mode==='bongo'){
+    r.limit=Math.min(7,r.limit);
+    const guests=r.people.filter(p=>p.id!==r.host);
+    guests.forEach((p,i)=>p.spectator=i>=r.limit);
+  }else{
+    for(const p of r.people)delete p.spectator;
+    r.limit=Math.max(r.limit,r.people.length-1);
+  }
+}
+const views={quiz:view,bluff:viewBluff,who:viewWho,dare:viewDare,bongo:viewBongo};
 const timed={
+  bongo:{tick:tickBongo,act:actBongo,parallel:['answerBongo','pickBongo']},
   dare:{tick:tickDare,act:actDare,parallel:['raiseDare','passDare','countDare']},
   who:{tick:tickWho,act:actWho,parallel:['nominate','judgeWho']}
 };
@@ -80,6 +96,7 @@ for (const name of fs.readdirSync(dir).filter(n=>/^\d{6}\.json$/.test(n))) {
   const r=JSON.parse(fs.readFileSync(join(dir,name)));
   r.mode??='quiz'; r.count??=10; r.revealVotes??=false; r.spicy??=false;
   r.dareRounds??=10; r.dareSpicy??=true;
+  r.bongoPack??='newyear'; r.bongoLong??=false;
   r.people.forEach(p=>p.online=false);
   if(r.g?.mode==='who')migrateWho(r);
   if(r.g?.mode==='dare' && presenceDare(r))r.step++;
@@ -135,6 +152,9 @@ const wss=new WebSocketServer({server,path:'/ws',maxPayload:4096,verifyClient:({
 }});
 const uid=()=>randomBytes(8).toString('hex');
 function check(ok,message='Действие недоступно'){if(!ok) throw new Error(message)}
+function offerAudience(message){
+  throw Object.assign(new Error(message+' Можно войти зрителем.'),{offerSpectator:true});
+}
 function send(ws,data){if(ws.readyState===1) ws.send(JSON.stringify(data))}
 function broadcast(r){
   for(const ws of live){
@@ -148,6 +168,7 @@ function broadcast(r){
     send(ws,{type:'state',code:r.code,host:r.host,me:ws.id,token:person.token,step:r.step,limit:r.limit,
       mode:r.mode,count:r.count,revealVotes:r.revealVotes,spicy:r.spicy,people:r.people.map(({token,...p})=>p),
       dareRounds:r.dareRounds,dareSpicy:r.dareSpicy,
+      bongoPack:r.bongoPack,bongoLong:r.bongoLong,
       g:r.g && views[r.mode](r,ws.id),
       undo:ws.id===r.host && !!r.undo});
   }
@@ -172,7 +193,8 @@ function enter(ws,msg){
     check(Number.isInteger(limit)&&limit>=1&&limit<=12,'Выберите от 1 до 12 игроков');
     const mode=games.includes(msg.mode)?msg.mode:'quiz';
     r={code,people:[],limit:Math.max(minGuests(mode),limit),step:0,g:null,host:null,mode,
-      count:10,revealVotes:false,spicy:true,dareRounds:10,dareSpicy:true};
+      count:10,revealVotes:false,spicy:true,dareRounds:10,dareSpicy:true,bongoPack:'newyear',bongoLong:false};
+    configureSeats(r);
   } else {
     if(typeof msg.code!=='string' || !rooms.has(msg.code)){
       misses.set(ws.ip,(misses.get(ws.ip)||0)+1);
@@ -187,12 +209,21 @@ function enter(ws,msg){
     if(r.g?.mode==='dare' && presenceDare(r))r.step++;
   } else {
     check(creating || msg.type==='join','Войдите в комнату');
-    check(!r.g,'Игра уже началась. Вернитесь с прежнего устройства.');
+    const bongo=r.mode==='bongo';
+    const spectator=!creating && bongo && msg.spectator===true;
+    if(r.g && bongo && !spectator)offerAudience('Игра уже началась.');
+    check(!r.g || spectator,'Игра уже началась. Вернитесь с прежнего устройства.');
     const name=typeof msg.name==='string'? msg.name.replace(/[\p{C}]/gu,'').replace(/\s+/gu,' ').trim():'';
     check(name && name.length<=20,'Укажите имя до 20 символов');
     check(!r.people.some(x=>x.name.toLowerCase()===name.toLowerCase()),'Это имя уже занято');
-    check(r.people.length<=r.limit,'Нет свободных мест. Попросите ведущего изменить лимит.');
+    check(!msg.spectator || spectator,'В этой игре нет зрителей. Войдите игроком.');
+    check(r.people.length<=12,'Все места в комнате заняты.');
+    if(!spectator && playersIn(r)>r.limit){
+      if(bongo)offerAudience('Места игроков заняты.');
+      check(false,'Нет свободных мест. Попросите ведущего изменить лимит.');
+    }
     p={name,id:uid(),avatar:Number.isInteger(msg.avatar)&&msg.avatar>=0&&msg.avatar<8?msg.avatar:0,token:randomBytes(28).toString('hex'),score:0,online:true};
+    if(bongo)p.spectator=spectator;
     r.people.push(p);
     if(creating)r.host=p.id;
   }
@@ -217,12 +248,24 @@ function apply(ws,m){
   }
   check(m.step===r.step, m.type==='buzz'?'Вас опередили':'Ход уже изменился');
   if(!r.g){
-    check(host);
+    check(host || (m.type==='bongoRole' && m.id===id));
     switch(m.type){
+      case 'bongoRole':
+        check(r.mode==='bongo' && target && typeof m.spectator==='boolean');
+        if(!m.spectator && target.spectator)check(playersIn(r)<=r.limit,'Все места игроков заняты.');
+        target.spectator=m.spectator;
+        break;
+      case 'bongoSettings':
+        check(r.mode==='bongo' && bongoPacks.includes(m.pack) && typeof m.long==='boolean');
+        r.bongoPack=m.pack;
+        r.bongoLong=m.long;
+        break;
       case 'mode':
         check(games.includes(m.mode));
+        if(m.mode===r.mode)break;
         r.mode=m.mode;
         r.limit=Math.max(minGuests(r.mode),r.limit);
+        configureSeats(r);
         break;
       case 'disclosure':
         check(r.mode==='who' && typeof m.revealVotes==='boolean');
@@ -242,14 +285,15 @@ function apply(ws,m){
         r.dareSpicy=m.spicy;
         break;
       case 'start':
-        if(r.mode==='dare')startDare(r,r.dareSpicy?challenges.spicy:challenges.classic);
+        if(r.mode==='bongo')startBongo(r);
+        else if(r.mode==='dare')startDare(r,r.dareSpicy?challenges.spicy:challenges.classic);
         else if(r.mode==='who')startWho(r,r.spicy?spicyQuestions:whoQuestions);
         else if(r.mode==='bluff')startBluff(r,r.count,prompts);
         else start(r,m.id);
         break;
-      case 'transfer':check(target?.online);r.host=m.id;break;
+      case 'transfer':check(target?.online && !target.spectator);r.host=m.id;break;
       case 'kick':check(target);r.people=r.people.filter(x=>x!==target);break;
-      case 'limit':check(Number.isInteger(m.limit)&&m.limit>=minGuests(r.mode)&&m.limit<=12&&m.limit>=r.people.length-1,'Проверьте количество мест');r.limit=m.limit;break;
+      case 'limit':check(Number.isInteger(m.limit)&&m.limit>=minGuests(r.mode)&&m.limit<=(r.mode==='bongo'?7:12)&&m.limit>=playersIn(r)-1,'Проверьте количество мест');r.limit=m.limit;break;
       default:check(false);
     }
     r.step++;
@@ -302,7 +346,7 @@ wss.on('connection',(ws,req)=>{
     }catch(err){
       const internal=err.code||!(err.constructor===Error);
       if(internal)console.error(err);
-      send(ws,{type:'error',action:m?.type,message:internal?'Не удалось выполнить действие':err.message});
+      send(ws,{type:'error',action:m?.type,offerSpectator:err.offerSpectator,message:internal?'Не удалось выполнить действие':err.message});
     }
   });
   ws.on('error',()=>ws.terminate());
