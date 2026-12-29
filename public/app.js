@@ -88,7 +88,7 @@ function hero(){
     <img class="star" src="/bongo.svg" alt="">
   </div>`;
   const art={quiz:'star',bluff:'bluff',who:'who',dare:'dare'}[draft.game];
-  const title={quiz:'Кто знает<br>меня <span>лучше?</span>',bluff:'Я такого<br>не <span>говорил!</span>',who:'Кто из нас,<br><span>блин?</span>',dare:'Ну что,<br><span>слабо?</span>'}[draft.game];
+  const title={quiz:'Своя<br><span>игра</span>',bluff:'Я такого<br>не <span>говорил!</span>',who:'Кто из нас,<br><span>блин?</span>',dare:'Ну что,<br><span>слабо?</span>'}[draft.game];
   return `<div class="badge">${icon('cake')} ${art==='who'?'15 вопросов · 18+':art==='dare'?'Аукцион · 20 секунд':'5 игр для компании'}</div>
     <h1>${title}</h1>
     <img class="star${art==='star'?'':' talk'}" src="/${art}.svg" alt="">`;
@@ -309,7 +309,7 @@ document.addEventListener('change',e=>{
   if(['dareRounds','darePack'].includes(e.target.id)){
     send('dareSettings',{rounds:+$('#dareRounds').value,spicy:$('#darePack').value==='spicy'});
   }
-  if(e.target.id==='bongoPace')send('bongoSettings',{pack:room.bongoPack,long:e.target.value==='long'});
+  if(e.target.id==='bongoPace')send('bongoSettings',{long:e.target.value==='long'});
   if(e.target.id==='rounds')send('rounds',{count:+e.target.value});
   if(e.target.id==='disclosure')send('disclosure',{revealVotes:e.target.value==='open'});
   if(e.target.id==='whoPack')send('spicy',{spicy:e.target.value==='spicy'});
@@ -358,7 +358,7 @@ document.addEventListener('click',e=>{
   if(dialog.open && dialog.contains(b))dialog.close();
   if(a==='rules'||a==='ruleTab'){
     const game=id||room?.mode||draft.game;
-    const tabs='<div class="ruleTabs">'+Object.entries({quiz:'Викторина',bluff:'Блеф',who:'Кто из нас?',dare:'Слабо?',bongo:'Бонгохлыст'}).map(([k,name])=>btn('ruleTab:'+k,name,game===k?'accent':'')).join('')+'</div>';
+    const tabs='<div class="ruleTabs">'+Object.entries({quiz:'Своя игра',bluff:'Блеф',who:'Кто из нас?',dare:'Слабо?',bongo:'Бонгохлыст'}).map(([k,name])=>btn('ruleTab:'+k,name,game===k?'accent':'')).join('')+'</div>';
     return modal(tabs+({quiz:rules,bluff:bluffRules,who:whoRules,dare:dareRules,bongo:bongoRules}[game]||rules)+btn('cancel','Понятно','primary large'),'rules');
   }
   if(a==='choose'){
@@ -390,7 +390,7 @@ document.addEventListener('click',e=>{
   const p=room.people.find(x=>x.id===id);
   switch(a){
     case 'mode':if(id!==room.mode)send('mode',{mode:id});return;
-    case 'bongoPack':return send('bongoSettings',{pack:id,long:room.bongoLong});
+    case 'quizPack':if(room.quizPack!==id)send(a,{pack:id});return;
     case 'bongoRole':return send(a,{id,spectator:!p.spectator});
     case 'pickBongo':return send(a,{index:+id,bis:!!$('#bis')?.checked});
     case 'askSpare':return confirmAction('Взять запасную шутку?','Она сразу уйдёт на голосование. За неё получишь половину очков.','Взять запасную','spare:'+id);

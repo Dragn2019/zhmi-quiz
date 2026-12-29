@@ -1,4 +1,5 @@
 import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { sample } from './sample.js';
 
 function getPack() {
@@ -13,8 +14,13 @@ function getPack() {
     throw new Error('Invalid QUIZ_PACK');
   }
 }
-const pack = getPack();
-const { rounds } = pack;
+// Personal questions stay in QUIZ_PACK. Never send the full decks to a browser.
+const packs = new Map([
+  ['personal', getPack()],
+  ...Object.entries(JSON.parse(readFileSync(new URL('./quiz-packs.json', import.meta.url), 'utf8')))
+]);
+export const hasQuizPack = key => packs.has(key);
+const selectedPack = room => packs.get(room.quizPack ?? 'personal');
 const notEmpty = s => typeof s === 'string' && s.trim().length > 0;
 const question = item => notEmpty(item.q) && notEmpty(item.a);
 const size = 20;
@@ -26,13 +32,16 @@ function check(ok, message = 'Это действие сейчас недост�
 }
 
 // Fail before opening a room if a later edit left an unusable question.
-check(rounds.length === 2 && rounds.every(round =>
-  round.length === 4 && round.every(topic =>
-    notEmpty(topic.title) && topic.items.length === 5 && topic.items.every(item =>
-      question(item) && ['normal', 'cat', 'auction'].includes(item.kind)
+for (const pack of packs.values()) {
+  const { rounds } = pack;
+  check(rounds.length === 2 && rounds.every(round =>
+    round.length === 4 && round.every(topic =>
+      notEmpty(topic.title) && topic.items.length === 5 && topic.items.every(item =>
+        question(item) && ['normal', 'cat', 'auction'].includes(item.kind)
+      )
     )
-  )
-) && notEmpty(pack.final.title) && question(pack.final), 'Проверьте темы и вопросы в пакете.');
+  ) && notEmpty(pack.final.title) && question(pack.final), 'Проверьте темы и вопросы в пакете.');
+}
 
 const players = room => room.people.filter(p => p.id !== room.host);
 const newRound = (round, chooser) => ({
@@ -41,6 +50,7 @@ const newRound = (round, chooser) => ({
 
 export function start(room, firstId) {
   check(!room.g, 'Игра уже началась.');
+  check(selectedPack(room), 'Выберите набор вопросов.');
   const available = players(room).filter(p => p.online);
   const first = firstId == null ? available[0] : available.find(p => p.id === firstId);
   check(first, 'Выберите игрока на связи.');
@@ -70,7 +80,7 @@ function pick(room, row, col) {
         Number.isInteger(col) && col >= 0 && col < 5, 'Такой ячейки нет.');
   const index = cell(row, col);
   check(!g.used.includes(index), 'Этот вопрос уже разыгран.');
-  let { kind } = rounds[g.round][row].items[col];
+  let { kind } = selectedPack(room).rounds[g.round][row].items[col];
   if (kind === 'cat' && !players(room).some(p => p.online && p.id !== g.chooser)) {
     kind = 'normal'; // Solo play or everyone else is temporarily offline.
   }
@@ -253,7 +263,8 @@ export function view(room, actorId) {
   if (!g) return null;
   const host = actorId === room.host;
   const { phase, round, chooser } = g;
-  const board = rounds[round].map(({ title, items }, row) => ({
+  const pack = selectedPack(room);
+  const board = pack.rounds[round].map(({ title, items }, row) => ({
     title,
     cells: items.map((_, col) => ({
       price: priceAt(round, col),
@@ -264,7 +275,7 @@ export function view(room, actorId) {
   let current = null;
   let final = null;
   if (c) {
-    const topic = rounds[round][c.row];
+    const topic = pack.rounds[round][c.row];
     const item = topic.items[c.col];
     const visible = ['read', 'open', 'answer', 'reveal'].includes(phase);
     current = {

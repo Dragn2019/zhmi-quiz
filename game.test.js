@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sample } from './sample.js';
@@ -269,4 +270,55 @@ test('Host controls, disconnects, one-player fallback, and state round trip', ()
   play('a','buzz');
   host('grade',{ correct:true });
   assert.equal(state().phase, 'reveal');
+});
+
+test('Every themed board has 40 graded cells, two cats and one auction per round, plus a private final', () => {
+  const decks=JSON.parse(readFileSync(new URL('./quiz-packs.json',import.meta.url),'utf8'));
+  assert.deepEqual(Object.keys(decks).sort(),['cinema','classic','newyear','science']);
+  const unique=new Set();
+  for(const [key,deck] of Object.entries(decks)){
+    const {room,state,host,play}=setup('a','b');
+    room.quizPack=key;
+    start(room,'a');
+    for(const [r,topics] of deck.rounds.entries()){
+      assert.equal(state().round,r);
+      assert.deepEqual(state().board.map(t=>t.title),topics.map(t=>t.title));
+      const cells=topics.flatMap(t=>t.items);
+      assert.equal(cells.filter(q=>q.kind==='cat').length,2);
+      assert.equal(cells.filter(q=>q.kind==='auction').length,1);
+      for(const [row,topic] of topics.entries()){
+        for(const [col,card] of topic.items.entries()){
+          unique.add(card.q.trim().toLowerCase());
+          assert.equal(state().board[row].cells[col].price,100*(r+1)*(col+1));
+          host('pick',{row,col});
+          if(card.kind==='cat'){
+            host('give',{id:state().chooser==='a'?'b':'a'});
+            host('price',{amount:100*(r+1)});
+          }else if(card.kind==='auction'){
+            host('award');
+          }else{
+            host('open');
+            play('a','buzz');
+          }
+          assert.equal(state().current.q,card.q);
+          assert.equal(state().current.a,null);
+          assert.equal(state('host').current.a,card.a);
+          host('grade',{correct:true});
+          assert.equal(state().current.a,card.a);
+          host('next');
+        }
+      }
+    }
+    unique.add(deck.final.q.trim().toLowerCase());
+    assert.equal(state().final.title,deck.final.title);
+    assert.equal(state().final.q,null);
+    host('write');
+    assert.equal(state().final.q,deck.final.q);
+    assert.equal(state().final.a,null);
+    host('judge');
+    assert.equal(state('host').final.a,deck.final.a);
+    host('finish');
+    assert.equal(state().final.a,deck.final.a);
+  }
+  assert.equal(unique.size,164);
 });

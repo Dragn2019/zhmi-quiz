@@ -15,6 +15,22 @@ const header=(title,right='')=>'<div class="between"><h2>'+title+'</h2>'+right+'
 function person(r,p,end='',cls=''){
   return `<div class="person ${cls} ${p.online?'':'offline'}">${ava(p.avatar)}<div class="pname">${esc(p.name)}${p.id===r.me?' <small>(ты)</small>':''}${p.online?'':'<small class="away">Нет связи</small>'}</div>${end}</div>`;
 }
+const quizPacks={
+  personal:'Кто знает меня лучше?',
+  newyear:'Новый год',
+  classic:'Классика',
+  cinema:'Кино и мультфильмы',
+  science:'Наука и природа'
+};
+function quizSettings(r,host){
+  if(r.mode!=='quiz')return '';
+  const selected=r.quizPack||'personal';
+  if(!host)return msg('Своя игра · '+quizPacks[selected]);
+  const options=Object.entries(quizPacks).map(([id,label])=>btn('quizPack:'+id,
+    label+(id===selected?icon('check'):''),'quizPack','aria-pressed="'+(id===selected)+'"')).join('');
+  return `<fieldset class="quizSets"><legend>Категория вопросов</legend><div>${options}</div>
+    ${note(selected==='personal'?'Личные вопросы о ведущем.':'Два раунда по 20 вопросов и финал. Чем выше цена, тем сложнее вопрос.')}</fieldset>`;
+}
 function lobby(r,h,first){
   const bongo=r.mode==='bongo';
   const all=guests(r), players=all.filter(p=>!p.spectator), online=players.filter(p=>p.online);
@@ -50,13 +66,14 @@ function lobby(r,h,first){
         ${all.length?'':'<div class="empty"><img src="'+(bongo?'/bongo.svg':dare?'/dare.svg':poll?'/who.svg':bluff?'/bluff.svg':'/star.svg')+'" alt="">Ждём игроков…</div>'}
       </div>
       ${h?`<form id="start" class="stack">
+        ${quizSettings(r,h)}
         ${bongo?bongoSettings(r,h,online.length):`<div class="slots"><label>Мест<select id="capacity">${levels(r.limit,need)}</select></label>
         ${dare?dareRounds:poll?disclosure:bluff?rounds:firstTurn}</div>`}
         ${dare?darePack:poll?pack:''}
         ${details}
         ${bluff?note(online.length<need?'Для старта нужны хотя бы два игрока на связи.':'Ты пишешь свой ответ, а друзья пытаются тебя скопировать.'):''}
         <button class="primary large" ${disabled(online.length<need)}>Начать игру ${icon('arrow')}</button>
-      </form>`:(bongo?bongoSettings(r,h,online.length)+role:'')+msg('Ждём старта от ведущего')+details+(bluff?note('Раундов в игре · '+r.count+'. Придумай ответ от лица ведущего и попробуй обмануть друзей.'):'')}
+      </form>`:(bongo?bongoSettings(r,h,online.length)+role:quizSettings(r,h))+msg('Ждём старта от ведущего')+details+(bluff?note('Раундов в игре · '+r.count+'. Придумай ответ от лица ведущего и попробуй обмануть друзей.'):'')}
     </section>
   </div>`;
 }
@@ -186,7 +203,7 @@ export function renderRoom(r,first){
   if(g.mode==='bluff')return banner+renderBluff(r,scoreboard(r,ps));
   const heading=g.phase==='finished'?'Итоги':g.final?'Финал':'Раунд '+(g.round+1);
   const controls=(h?'<div class="row">'+(r.undo?btn('undo',icon('undo')+'Отменить','tool'):'')+(!g.final?btn('manage',icon('gear')+'Управление','tool'):btn('askLobby',icon('undo')+'В комнату','tool'))+'</div>':tag('Твой счёт · '+tally(me.score),'yellow'));
-  return banner+`<div class="gameTop between"><div class="row"><h2>${heading}</h2>${h?tag('Ведущий','pink'):''}</div>${controls}</div>
+  return banner+`<div class="gameTop between"><div class="row"><h2>${heading}</h2>${tag(quizPacks[r.quizPack||'personal'])}${h?tag('Ведущий','pink'):''}</div>${controls}</div>
     <div class="playarea">
       <section class="card stage">${g.phase==='board'?board(r,h):g.final?final(r,h,me,ps):question(r,h,me,ps)}</section>
       ${scoreboard(r,ps)}

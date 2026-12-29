@@ -11,15 +11,17 @@
 .bongoHero .star{width:94%;margin-top:28px}
 .asSpectator,.bongoBis{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
 .asSpectator input,.bongoBis input{width:23px;height:23px;flex-shrink:0;accent-color:var(--purple);margin:0;cursor:pointer}
-.bongoSets,.bongoInfo{margin:18px 0 0}
+.bongoInfo{margin:18px 0 0}
 .bongoInfo{background:#f6f2ff;padding:17px;border-radius:14px;margin-bottom:12px}
-.bongoInfo p,.bongoSets p{margin-top:9px}
-.bongoSets>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
-.bongoPack{font-size:15px;min-height:45px;padding:8px;gap:6px;border-radius:12px}
-.bongoPack:last-child{grid-column:1/-1}
-.bongoPack svg{width:17px;height:17px}
-.bongoPack[aria-pressed=true],.bongoPack[aria-pressed=true]:hover{background:var(--yellow);box-shadow:2px 3px var(--ink)}
-.bongoSlots{margin-top:0;grid-template-columns:1fr 1.65fr}
+.quizSets p{margin-top:9px}
+.quizSets{margin-top:18px}
+.quizSets+.slots{margin-top:0}
+.quizSets>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.quizPack{font-size:15px;min-height:45px;padding:8px;gap:6px;border-radius:12px}
+.quizPack:first-child{grid-column:1/-1}
+.quizPack svg{width:17px;height:17px}
+.quizPack[aria-pressed=true],.quizPack[aria-pressed=true]:hover{background:var(--yellow);box-shadow:2px 3px var(--ink)}
+.bongoSlots{margin-top:18px;grid-template-columns:1fr 1.65fr}
 .bongoSlots label{font-size:15px}
 .bongoSlots select{height:46px}
 .bongoGame{--tone:#b4f4de;max-width:1110px;margin:auto}
@@ -95,7 +97,7 @@
 .bongoChamps{font-size:clamp(22px,2.5vw,37px);margin:24px 0;color:#6033bc;text-align:center}
 @media (hover:hover){
   .bongoGame button.bongoChoice:hover{transform:translateY(-3px);background:#fff3b7;box-shadow:4px 7px var(--ink)}
-  button.bongoPack:hover,.bongoTools button:hover{transform:translateY(-2px)}
+  button.quizPack:hover,.bongoTools button:hover{transform:translateY(-2px)}
 }
 @media(prefers-reduced-motion:no-preference){
  .bongoHero .star,.bongoChamps,.bongoChoice.best .bongoLetter{animation:appear .38s ease-out}
@@ -159,7 +161,7 @@
 }
 @media(max-width:420px){
   .compact .gameChoice:last-child small{display:none}
-  .bongoPack{font-size:14px}
+  .quizPack{font-size:14px}
   .bongoSlots{gap:10px}
   .bongoSlots select{padding-inline:7px;font-size:15px}
   .bongoTitle .note{font-size:13px}
@@ -176,7 +178,7 @@
   .bongoRound .tag{padding:4px 5px}
   .bongoGame .whoClock{width:56px}
   .bongoGame .whoClock b{font-size:16px}
-  .bongoPack{font-size:13px;padding:6px}
+  .quizPack{font-size:13px;padding:6px}
   .bongoSlots label{font-size:13px}
   .inside .gameChoice strong{font-size:12px}
 }

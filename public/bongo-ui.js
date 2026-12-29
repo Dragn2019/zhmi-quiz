@@ -1,12 +1,5 @@
 import {icon,ava,esc,button as btn,disabled} from './ui.js';
 
-const packs={
-  newyear:['Новый год','Ёлка, куранты и внезапные гости'],
-  classic:['Классика','Знакомые ситуации с неожиданной концовкой'],
-  chat:['Чат друзей','Переписка, встречи и неловкие голосовые'],
-  absurd:['Абсурд','Мир, в котором возможно вообще всё'],
-  mix:['Всё вперемешку','Задания из всех четырёх категорий']
-};
 const person=(r,id)=>r.people.find(p=>p.id===id);
 const name=(r,id)=>id==='bot'?'Бонго':esc(person(r,id)?.name);
 const num=n=>n.toLocaleString('ru-RU');
@@ -32,16 +25,11 @@ export const bongoRules=`
   <p>Ведущий может удвоить время на ответы до игры, а во время партии — поставить таймер на паузу или закончить этап раньше.</p>`;
 
 export function bongoSettings(r,host,online){
-  const [title,description]=packs[r.bongoPack];
-  if(!host)return `<div class="bongoInfo"><h3>${title}</h3>
-    ${note(description+' · '+(r.bongoLong?'Двойное время на ответы':'Обычное время на ответы'))}
-    ${note(person(r,r.me).spectator?'Ты в жюри. Выбирай самые смешные шутки.':'Ты в игре. Придумай шутки и голосуй за чужие ответы.')}</div>`;
-  const list=Object.entries(packs).map(([id,[label]])=>btn('bongoPack:'+id,label+(id===r.bongoPack?icon('check'):''),
-    'bongoPack','aria-pressed="'+(id===r.bongoPack)+'"')).join('');
-  return `<fieldset class="bongoSets"><legend>Категория</legend><div>${list}</div>${note(description)}</fieldset>
-    <div class="slots bongoSlots"><label>Игроков<select id="capacity" aria-label="Игроков вместе с ведущим">${[3,4,5,6,7,8].map(n=>`<option value="${n-1}" ${n===r.limit+1?'selected':''}>${n}</option>`).join('')}</select></label>
+  if(!host)return `<div class="bongoInfo">
+    ${note(person(r,r.me).spectator?'Ты в жюри. Выбирай самые смешные шутки.':'Пиши шутки и голосуй за чужие ответы. Соперника узнаешь после голосования.')}</div>`;
+  return `<div class="slots bongoSlots"><label>Игроков<select id="capacity" aria-label="Игроков вместе с ведущим">${[3,4,5,6,7,8].map(n=>`<option value="${n-1}" ${n===r.limit+1?'selected':''}>${n}</option>`).join('')}</select></label>
     <label>Время на ответы<select id="bongoPace"><option value="normal">Обычное</option><option value="long" ${r.bongoLong?'selected':''}>Вдвое больше</option></select></label></div>
-    ${note((online===0?'Ждём ещё двоих. ':online===1?'Ждём ещё одного игрока. ':'')+'Ведущий тоже играет. Зрители голосуют и не занимают места игроков.')}`;
+    ${note((online===0?'Ждём ещё двоих. ':online===1?'Ждём ещё одного игрока. ':'')+'Каждый получит два задания. Пишите шутки втайне, а потом голосуйте за самые смешные.')}`;
 }
 
 function timer(g){
@@ -64,6 +52,7 @@ function progress(g){
     return `<div class="between"><b>Ответили</b><b>${g.ready.length} из ${g.players.length}</b></div>
       <div class="meter"><div style="width:${100*g.ready.length/g.players.length}%"></div></div>`;
   }
+  if(g.phase==='voteBongo' && g.total===null)return `<b>Принято голосов · ${g.voted}</b>`;
   if(g.phase==='voteBongo')return `<div class="between"><b>Проголосовали</b><b>${g.voted} из ${g.total}</b></div>
     <div class="meter"><div style="width:${100*g.voted/(g.total||1)}%"></div></div>`;
   return '';
@@ -160,7 +149,7 @@ export function renderBongo(r){
   const g=r.g, host=r.host===r.me, over=g.phase==='finished';
   const showBoard=over||g.phase==='boardBongo', writingNow=g.phase==='writeBongo';
   const left=`<div class="bongoTitle"><h2>Бонго<span>хлыст</span></h2>
-    ${note(packs[r.bongoPack][0]+' · '+(g.players.includes(r.me)?'Ты в игре':'Ты в жюри'))}</div>`;
+    ${note(g.players.includes(r.me)?'Ты в игре':'Ты в жюри')}</div>`;
   const tools=btn('qr',icon('link')+r.code.slice(0,3)+' '+r.code.slice(3),'tool','aria-label="Пригласить в комнату '+r.code+'"')+
     (host?btn('askLobby',icon('undo')+'В комнату','tool'):'');
   return `<div class="bongoGame round${g.round}">

@@ -22,12 +22,11 @@ function shuffle(items) {
   return result;
 }
 
-// Separate packs and the mix draw from the same history. In the mix, spread
-// cards evenly and prefer the least-used pack when choosing the last few.
+// One cycle per difficulty. Keep the existing per-source history keys so a
+// saved room can finish its cycle. Spread the hand evenly over all sources.
 function draw(r, level, count) {
-  const names = r.bongoPack === 'mix' ? Object.keys(packs) : [r.bongoPack];
   const history = r.bongoHistory ??= {};
-  const pools = shuffle(names).map(name => ({
+  const pools = Object.keys(packs).map(name => ({
     cards: packs[name][level], seen: history[name + '/' + level] ??= [], hand: []
   }));
   const deck = [];
@@ -37,14 +36,17 @@ function draw(r, level, count) {
       for (const pool of pools) pool.seen.length = 0;
       available = pools;
     }
-    const pool = available.sort((a, b) => a.hand.length - b.hand.length || a.seen.length - b.seen.length)[0];
+    // Break ties randomly on each draw. Do not reshuffle the finished deck:
+    // the last unseen cards must precede any cards from a new cycle.
+    const pool = shuffle(available).sort((a, b) =>
+      a.hand.length - b.hand.length || a.seen.length - b.seen.length)[0];
     const choices = pool.cards.map((_, i) => i).filter(i => !pool.seen.includes(i) && !pool.hand.includes(i));
     const i = choices[randomInt(choices.length)];
     pool.seen.push(i);
     pool.hand.push(i);
     deck.push(pool.cards[i]);
   }
-  return shuffle(deck);
+  return deck;
 }
 
 function pairs(r) {
@@ -88,8 +90,6 @@ function round(r, now) {
 
 export function startBongo(r, now = Date.now()) {
   check(!r.g, 'Игра уже началась.');
-  check(typeof r.bongoPack === 'string' && (r.bongoPack === 'mix' || Object.hasOwn(packs, r.bongoPack)),
-    'Выбери категорию.');
   const players = r.people.filter(p => p.online && !p.spectator).map(p => p.id);
   check(players.includes(r.host) && players.length >= 3 && players.length <= 8,
     'Нужно от 3 до 8 игроков вместе с ведущим.');
@@ -263,7 +263,11 @@ export function viewBongo(r, id, now = Date.now()) {
     view.mine = duel.votes.find(v => v.id === id)?.index ?? null;
     view.canVote = !revealed && !view.paused && view.mine === null && !owns(duel, id) && !!person(r, id)?.online;
     view.voted = duel.votes.length;
-    view.total = duel.total ?? total(r, duel);
+    // An extra eligible voter identifies the bot's opponent. A changing
+    // denominator can also reveal whether a player who left was an author.
+    const hideTotal = (g.round === 3 && g.players.length % 2 === 1) ||
+      r.people.some(p => !p.online && g.players.includes(p.id));
+    view.total = revealed ? duel.total : hideTotal ? null : total(r, duel);
     if (revealed) view.reason = duel.reason;
     view.options = duel.options.map((o, i) => {
       const lines = o.lines ? [...o.lines] : [];

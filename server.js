@@ -4,7 +4,7 @@ import { join, extname } from 'node:path';
 import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
-import { start, act, view } from './game.js';
+import { start, act, view, hasQuizPack } from './game.js';
 import { startBluff, actBluff, viewBluff } from './bluff.js';
 import { startWho, actWho, viewWho, tickWho, presenceWho, migrateWho } from './who.js';
 import { startDare, actDare, viewDare, tickDare, presenceDare } from './dare.js';
@@ -57,7 +57,6 @@ function loadDares(){
 }
 const challenges=loadDares();
 const games=['quiz','bluff','who','dare','bongo'];
-const bongoPacks=['newyear','classic','chat','absurd','mix'];
 const playersIn=r=>r.people.filter(p=>!p.spectator).length;
 function configureSeats(r){
   // Guest capacity in the other games includes everyone. Keep the whole
@@ -96,7 +95,9 @@ for (const name of fs.readdirSync(dir).filter(n=>/^\d{6}\.json$/.test(n))) {
   const r=JSON.parse(fs.readFileSync(join(dir,name)));
   r.mode??='quiz'; r.count??=10; r.revealVotes??=false; r.spicy??=false;
   r.dareRounds??=10; r.dareSpicy??=true;
-  r.bongoPack??='newyear'; r.bongoLong??=false;
+  delete r.bongoPack;
+  if(!hasQuizPack(r.quizPack))r.quizPack='personal';
+  r.bongoLong??=false;
   r.people.forEach(p=>p.online=false);
   if(r.g?.mode==='who')migrateWho(r);
   if(r.g?.mode==='dare' && presenceDare(r))r.step++;
@@ -168,7 +169,7 @@ function broadcast(r){
     send(ws,{type:'state',code:r.code,host:r.host,me:ws.id,token:person.token,step:r.step,limit:r.limit,
       mode:r.mode,count:r.count,revealVotes:r.revealVotes,spicy:r.spicy,people:r.people.map(({token,...p})=>p),
       dareRounds:r.dareRounds,dareSpicy:r.dareSpicy,
-      bongoPack:r.bongoPack,bongoLong:r.bongoLong,
+      quizPack:r.mode==='quiz'?r.quizPack:undefined,bongoLong:r.bongoLong,
       g:r.g && views[r.mode](r,ws.id),
       undo:ws.id===r.host && !!r.undo});
   }
@@ -193,7 +194,7 @@ function enter(ws,msg){
     check(Number.isInteger(limit)&&limit>=1&&limit<=12,'Выберите от 1 до 12 игроков');
     const mode=games.includes(msg.mode)?msg.mode:'quiz';
     r={code,people:[],limit:Math.max(minGuests(mode),limit),step:0,g:null,host:null,mode,
-      count:10,revealVotes:false,spicy:true,dareRounds:10,dareSpicy:true,bongoPack:'newyear',bongoLong:false};
+      count:10,revealVotes:false,spicy:true,dareRounds:10,dareSpicy:true,quizPack:'personal',bongoLong:false};
     configureSeats(r);
   } else {
     if(typeof msg.code!=='string' || !rooms.has(msg.code)){
@@ -255,9 +256,12 @@ function apply(ws,m){
         if(!m.spectator && target.spectator)check(playersIn(r)<=r.limit,'Все места игроков заняты.');
         target.spectator=m.spectator;
         break;
+      case 'quizPack':
+        check(r.mode==='quiz' && hasQuizPack(m.pack),'Выберите набор для викторины.');
+        r.quizPack=m.pack;
+        break;
       case 'bongoSettings':
-        check(r.mode==='bongo' && bongoPacks.includes(m.pack) && typeof m.long==='boolean');
-        r.bongoPack=m.pack;
+        check(r.mode==='bongo' && m.pack===undefined && typeof m.long==='boolean');
         r.bongoLong=m.long;
         break;
       case 'mode':

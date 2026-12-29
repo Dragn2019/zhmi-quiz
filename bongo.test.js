@@ -5,9 +5,9 @@ import { startBongo, viewBongo, actBongo, tickBongo } from './bongo.js';
 
 const packs = JSON.parse(readFileSync(new URL('./bongo.json', import.meta.url), 'utf8'));
 const person = id => ({ id, online: true, score: 77, token: 'secret-' + id });
-const room = (n, pack = 'newyear') => ({
+const room = n => ({
   people: Array.from({ length: n }, (_, i) => person('p' + i)),
-  host: 'p0', g: null, bongoPack: pack, bongoLong: false
+  host: 'p0', g: null, bongoLong: false
 });
 const watch = (r, id) => r.people.push({ ...person(id), spectator: true, score: 0 });
 const view = (r, id = r.host, now = 0) => viewBongo(r, id, now);
@@ -42,7 +42,7 @@ function lastRound(r) {
   assert.equal(view(r).phase, 'writeBongo');
 }
 
-test('All four packs have graded, unique cards, distinct spare lines and complete bot triples', () => {
+test('The full deck has 240 graded, unique cards, distinct spare lines and complete bot triples', () => {
   assert.deepEqual(Object.keys(packs).sort(), ['absurd', 'chat', 'classic', 'newyear']);
   const unique = new Set();
   for (const pack of Object.values(packs)) {
@@ -61,14 +61,11 @@ test('All four packs have graded, unique cards, distinct spare lines and complet
   assert.equal(unique.size, 240);
 });
 
-test('Starting requires an active host, 3–8 writers and a real pack', () => {
+test('Starting requires an active host and 3–8 writers, with no category settings', () => {
   for (const n of [2, 9]) assert.throws(() => startBongo(room(n)));
   const r = room(4);
   assert.equal(view(r), null);
   assert.equal(tickBongo(r, 0), false);
-  for (const key of ['constructor', 'easy', '', ['newyear']]) {
-    assert.throws(() => startBongo(room(4, key)));
-  }
   r.people[0].online = false;
   assert.throws(() => startBongo(r));
   r.people[0].online = true;
@@ -212,6 +209,7 @@ test('A departing judge only closes a ballot with votes, and never during a paus
   const [a, b] = voters(r);
   const other = r.people.find(p => p.id === b);
   other.online = false;
+  assert.equal(view(r, a).total, null);
   assert.equal(tickBongo(r, 100), false);
   other.online = true;
   vote(r, a, 0);
@@ -223,6 +221,7 @@ test('A departing judge only closes a ballot with votes, and never during a paus
   other.online = false;
   assert.equal(tickBongo(r, 700), true);
   assert.equal(view(r).reason, 'win');
+  assert.equal(view(r).total, 1);
   assert.equal(view(r).options[0].points, 1000);
 });
 
@@ -293,10 +292,12 @@ test('Final duels compare triples, only the least-scoring odd player faces a bot
     const writers = [];
     for (let i = 1; i <= g.count; i++) {
       assert.equal(view(r).number, i);
+      assert.equal(view(r).total, n % 2 ? null : n - 2);
       assert.ok(view(r).options.every(o => o.lines.length === 3 && !o.author));
       for (const id of voters(r)) vote(r, id, 1);
       const result = view(r);
       assert.equal(result.phase, 'revealBongo');
+      assert.equal(result.total, result.voted);
       assert.equal(result.options[1].points, result.voted === 1 ? 3000 : 3600);
       const pair = result.options.map(o => o.author);
       if (pair.includes('bot')) assert.ok(pair.includes(r.people.at(-1).id));
@@ -312,31 +313,50 @@ test('Final duels compare triples, only the least-scoring odd player faces a bot
   }
 });
 
-test('A balanced mix shares history with the individual packs, also across draw boundaries', () => {
-  const r = room(8, 'mix');
-  const history = new Set();
-  const prompts = () => new Set(r.g.players.flatMap(id => view(r, id).tasks.map(t => t.prompt)));
+const prompts = r => new Set(r.g.players.flatMap(id => view(r, id).tasks.map(t => t.prompt)));
+
+test('One automatic rotation covers 96 / 96 / 48 distinct cards, including across saved games', () => {
+  const r = room(8);
+  const history = { easy: new Set(), medium: new Set(), final: new Set() };
   for (let i = 0; i < 12; i++) {
+    // Older rooms might still carry a removed setting. It must do nothing.
+    r.bongoPack = i % 2 ? 'newyear' : 'retired';
     startBongo(r, 0);
-    const hand = prompts();
-    assert.equal(hand.size, 8);
-    for (const pack of Object.values(packs)) assert.equal(pack.easy.filter(([q]) => hand.has(q)).length, 2);
-    for (const q of hand) history.add(q);
+    for (const level of Object.keys(history)) {
+      assert.equal(view(r).phase, 'writeBongo');
+      assert.ok(!('bongoPack' in view(r) || 'bongoHistory' in view(r)));
+      const hand = prompts(r);
+      assert.equal(hand.size, level === 'final' ? 4 : 8);
+      for (const pack of Object.values(packs)) {
+        assert.equal(pack[level].filter(([q]) => hand.has(q)).length, hand.size / 4);
+      }
+      for (const q of hand) history[level].add(q);
+      while (!['boardBongo', 'finished'].includes(r.g.phase)) next(r);
+      if (r.g.phase === 'boardBongo') next(r);
+    }
+    assert.equal(r.g.phase, 'finished');
     r.g = null;
+    Object.assign(r, JSON.parse(JSON.stringify(r)));
   }
-  assert.equal(history.size, 96);
-  r.bongoPack = 'newyear';
-  startBongo(r, 0);
-  const used = prompts();
-  r.g = null;
-  r.bongoPack = 'mix';
-  startBongo(r, 0);
-  assert.ok([...prompts()].every(q => !used.has(q)));
-  r.g = null;
-  r.bongoPack = 'newyear';
-  for (let i = 0; i < 5; i++) {
-    startBongo(r, 0);
-    assert.equal(prompts().size, 8);
-    r.g = null;
+  assert.deepEqual(Object.values(history).map(seen => seen.size), [96, 96, 48]);
+});
+
+test('Existing history survives an uneven boundary, with no duplicate even within the reset hand', () => {
+  const r = room(7);
+  r.bongoHistory = {};
+  const remaining = [];
+  for (const [name, pack] of Object.entries(packs)) {
+    r.bongoHistory[name + '/easy'] = pack.easy.slice(1).map((_, i) => i + 1);
+    remaining.push(pack.easy[0][0]);
   }
+  startBongo(r, 0);
+  assert.equal(prompts(r).size, 7);
+  next(r);
+  const first = [];
+  for (let i = 0; i < 4; i++) {
+    first.push(view(r).prompt);
+    next(r);
+  }
+  assert.deepEqual(first.sort(), remaining.sort());
+  assert.equal(Object.values(r.bongoHistory).flat().length, 3);
 });

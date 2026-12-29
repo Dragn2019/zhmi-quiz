@@ -801,7 +801,8 @@ test('bongo: discovery, seats, spectator rotation and switching games in the sam
   const {code} = h.state;
   assert.equal(h.state.mode, 'bongo');
   assert.equal(h.state.limit, 7);
-  assert.equal(h.state.bongoPack, 'newyear');
+  assert.ok(!('bongoPack' in h.state) && !('quizPack' in h.state));
+  await h.denied('quizPack', {pack:'classic'});
   assert.match(await (await fetch(url + '/qr/' + code + '?game=bongo')).text(), /<svg/);
   h.send('limit', {limit: 2});
   await all(s => s.limit === 2);
@@ -826,10 +827,10 @@ test('bongo: discovery, seats, spectator rotation and switching games in the sam
   await all(s => s.people.filter(p => p.spectator).length === 2);
   c.send('bongoRole', {id: c.id, spectator: false});
   await watching(b.id);
-  await a.denied('bongoSettings', {pack: 'chat', long: true});
+  await a.denied('bongoSettings', {long: true});
   await h.denied('bongoSettings', {pack: 'unknown', long: true});
-  h.send('bongoSettings', {pack: 'chat', long: true});
-  await all(s => s.bongoPack === 'chat' && s.bongoLong);
+  h.send('bongoSettings', {long: true});
+  await all(s => s.bongoLong && !('bongoPack' in s));
   h.send('start');
   await all(s => s.g?.phase === 'writeBongo');
   assert.equal(h.game.clockMs, 180000);
@@ -853,7 +854,8 @@ test('bongo: discovery, seats, spectator rotation and switching games in the sam
   for (const p of [h, a, b, c]) {
     assert.equal(p.state.code, code);
     assert.deepEqual(new Set(p.state.people.map(x => x.id)), new Set([h.id, a.id, b.id, c.id]));
-    assert.equal(p.state.bongoPack, 'chat');
+    assert.equal(p.state.bongoLong, true);
+    assert.ok(!('bongoPack' in p.state) && !('quizPack' in p.state));
   }
 });
 
@@ -919,7 +921,7 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
       const group = [...players, viewer];
       const voters = group.filter(p => p.game.canVote);
       assert.ok(voters.includes(viewer));
-      assert.equal(voters.length, h.game.total);
+      assert.equal(h.game.total, final ? null : voters.length);
       const authors = submissions.filter(s => s.prompt === prompt).map(s => s.p);
       for (const p of group) {
         assert.equal(p.game.canVote, !authors.includes(p));
@@ -1004,4 +1006,55 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
     assert.equal(p.state.code, code);
     assert.ok(p.game.tasks.every(task => !task.lines && !prompts.has(task.prompt)));
   }
+});
+
+test('quiz: categories belong only to the quiz, persist after reconnect and stay private on the board', async t => {
+  const {peer, all, url, restart} = await fixture(t);
+  const h = await peer();
+  h.send('create', {name:'Ведущий', pin:'1234', mode:'quiz'});
+  await h.wait(s=>!!s.code);
+  const a = await peer();
+  a.send('join', {name:'Игрок', code:h.state.code});
+  await all(s=>s.people.length===2);
+  assert.equal((await fetch(url+'/quiz-packs.json')).status,404);
+  assert.equal(a.state.quizPack,'personal');
+  await a.denied('quizPack',{pack:'newyear'});
+  for(const pack of ['constructor','mix','chat','unknown',null])await h.denied('quizPack',{pack});
+  for(const pack of ['newyear','classic','cinema','science','personal']){
+    h.send('quizPack',{pack});
+    await all(s=>s.quizPack===pack);
+    if(pack==='newyear'){
+      await restart();
+      await all(s=>s.quizPack===pack && s.people.every(p=>p.online));
+    }
+    h.send('start',{id:a.id});
+    await all(s=>s.g?.phase==='board');
+    await h.denied('quizPack',{pack:'classic'});
+    assert.equal(h.state.quizPack,pack);
+    assert.equal(a.game.board.length,4);
+    if(pack==='newyear')assert.equal(a.game.board[0].title,'У ёлки');
+    if(pack==='personal')assert.equal(a.game.board[0].title,'Тема 1');
+    assert.equal(a.game.current,null);
+    a.send('pick',{row:0,col:0});
+    await all(s=>s.g?.phase==='read');
+    assert.ok(h.game.current.a);
+    assert.equal(a.game.current.a,null);
+    assert.equal(h.game.current.q,a.game.current.q);
+    if(pack==='newyear'){
+      await restart();
+      await all(s=>s.g?.phase==='read' && s.people.every(p=>p.online));
+      assert.equal(a.game.current.a,null);
+      assert.equal(a.state.quizPack,pack);
+    }
+    h.send('backLobby');
+    await all(s=>!s.g);
+  }
+  h.send('quizPack',{pack:'science'});
+  await all(s=>s.quizPack==='science');
+  h.send('mode',{mode:'bongo'});
+  await all(s=>s.mode==='bongo');
+  assert.equal(h.state.quizPack,undefined);
+  await h.denied('quizPack',{pack:'newyear'});
+  h.send('mode',{mode:'quiz'});
+  await all(s=>s.mode==='quiz' && s.quizPack==='science');
 });
