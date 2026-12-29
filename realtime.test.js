@@ -840,6 +840,8 @@ test('bongo: discovery, seats, spectator rotation and switching games in the sam
   await b.denied('bongoRole', {id: b.id, spectator: false});
   await c.denied('nextBongo');
   h.send('nextBongo');
+  await all(s => s.g.phase === 'promptBongo' && !('options' in s.g));
+  h.send('nextBongo');
   await all(s => s.g.phase === 'revealBongo' && s.g.reason === 'empty');
   h.send('backLobby');
   await all(s => !s.g);
@@ -859,7 +861,7 @@ test('bongo: discovery, seats, spectator rotation and switching games in the sam
   }
 });
 
-test('bongo: private answers, late viewer, paused ballot recovery, eight duels and replay', async t => {
+test('bongo: staged answers, late viewer, paused ballot recovery, private standings and replay', async t => {
   const {peer, all, restart} = await fixture(t);
   const phase = name => all(s => s.g?.phase === name);
   const h = await peer();
@@ -872,6 +874,7 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
   await all(s => s.people.length === 3);
   const players = [h, a, b];
   const scores = new Map(players.map(p => [p.id, 0]));
+  const hidden = p => assert.ok(p.state.people.every(x => !('score' in x)));
   const prompts = new Set();
   let viewer, botAppearances = 0;
   h.send('start');
@@ -884,11 +887,14 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
     if (viewer) assert.deepEqual(viewer.game.tasks, []);
     const writeStep = h.state.step;
     const submissions = players.flatMap((p, i) => {
+      hidden(p);
       assert.equal(p.game.tasks.length, final ? 1 : 2);
-      return p.game.tasks.map(({id, prompt}, j) => {
+      return p.game.tasks.map(({id, prompt, cues}, j) => {
+        if (final) assert.equal(cues.length, 3);
+        else assert.equal(cues, undefined);
         const lines = ['Реплика ' + [round, i, j].join('-')];
         if (final) lines.push('Продолжение ' + i, 'Финал ' + i);
-        return {p, id, prompt, lines};
+        return {p, id, prompt, lines, cues};
       });
     });
     const first = submissions[0];
@@ -904,13 +910,48 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
       assert.ok(!payload.includes(h.state.token));
     }
     for (const {p, id, lines} of submissions) if (p !== h) p.send('answerBongo', {id, lines, step: writeStep});
-    await phase('voteBongo');
     for (let n = 1; n <= count; n++) {
-      await phase('voteBongo');
+      await phase('promptBongo');
       assert.equal(h.game.number, n);
-      const {prompt, options} = h.game;
+      const {prompt, cues} = h.game;
       assert.ok(!prompts.has(prompt));
       prompts.add(prompt);
+      assert.deepEqual(cues, submissions.find(s => s.prompt === prompt).cues);
+      const audience = viewer ? [...players, viewer] : players;
+      const firstVote = prompts.size === 1;
+      const previewStep = h.state.step;
+      let shown = [];
+      for (const [i, stage] of ['promptBongo', 'previewBongo', 'secondBongo'].entries()) {
+        await phase(stage);
+        if (firstVote) await a.denied('pickBongo', {index: 0, bis: true});
+        for (const p of audience) {
+          hidden(p);
+          assert.equal(p.game.prompt, prompt);
+          assert.deepEqual(p.game.cues, cues);
+          assert.ok(!('tasks' in p.game || 'canVote' in p.game || 'votes' in p.game || 'duels' in p.game));
+          if (i === 0) assert.ok(!('options' in p.game));
+          else {
+            assert.equal(p.game.clockMs, final ? 3500 : 1800);
+            assert.equal(p.game.options.length, i);
+            assert.deepEqual(p.game.options.slice(0, i - 1), shown);
+            assert.ok(p.game.options.every(o => Object.keys(o).join() === 'lines'));
+          }
+          const payload = JSON.stringify(p.state);
+          for (const s of submissions) {
+            assert.ok(!payload.includes(s.id));
+            const visible = p.game.options?.some(o => o.lines[0] === s.lines[0]);
+            assert.equal(payload.includes(s.lines[0]), !!visible);
+          }
+        }
+        shown = h.game.options || [];
+        // Let one real preview expire for all four independent clients.
+        // Speed up the other transitions with the host's stage control.
+        if (!(round === 2 && n === 1 && stage === 'previewBongo')) h.send('nextBongo');
+      }
+      await phase('voteBongo');
+      const { options } = h.game;
+      assert.deepEqual(options, shown);
+      assert.equal(h.game.clockMs, 20_000);
       if (!viewer) {
         assert.equal(h.game.total, 1);
         viewer = await peer();
@@ -924,6 +965,7 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
       assert.equal(h.game.total, final ? null : voters.length);
       const authors = submissions.filter(s => s.prompt === prompt).map(s => s.p);
       for (const p of group) {
+        hidden(p);
         assert.equal(p.game.canVote, !authors.includes(p));
         assert.deepEqual(p.game.options, options);
         assert.equal(p.game.mine, null);
@@ -938,10 +980,10 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
           assert.equal(payload.includes(s.lines[0]), s.prompt === prompt);
         }
       }
-      const firstVote = prompts.size === 1;
       if (firstVote) {
         await authors[0].denied('pickBongo', {index: 0});
         await viewer.denied('pickBongo', {index: 0, step: writeStep});
+        await viewer.denied('pickBongo', {index: 0, step: previewStep});
         viewer.send('pickBongo', {index: 0, bis: true});
         await all(s => s.g.voted === 1);
         await a.denied('pauseBongo');
@@ -955,7 +997,7 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
           assert.equal(p.game.mine, p === viewer ? 0 : null);
           assert.equal(p.game.bisAvailable, p !== viewer);
           assert.deepEqual(p.game.options, options);
-          assert.ok(p.state.people.every(x => x.score === 0));
+          hidden(p);
         }
         await h.denied('nextBongo');
         h.send('pauseBongo');
@@ -973,6 +1015,7 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
       for (const option of h.game.options) {
         if (option.author === 'bot') {
           assert.equal(round, 3);
+          assert.equal(n, 1);
           botAppearances++;
         } else {
           const s = submissions.find(x => x.p.id === option.author && x.prompt === prompt);
@@ -982,19 +1025,24 @@ test('bongo: private answers, late viewer, paused ballot recovery, eight duels a
       }
       for (const p of group) {
         assert.deepEqual(p.game.options, h.game.options);
-        assert.equal(p.score(viewer.id), 0);
-        for (const [id, score] of scores) assert.equal(p.score(id), score);
+        hidden(p);
       }
       h.send('nextBongo');
     }
     if (!final) {
       await phase('boardBongo');
+      assert.equal(h.game.clockMs, 4500);
+      for (const p of [...players, viewer]) hidden(p);
       h.send('nextBongo');
     }
   }
   await phase('finished');
   assert.equal(prompts.size, 8);
   assert.equal(botAppearances, 1);
+  for (const p of [...players, viewer]) {
+    assert.equal(p.score(viewer.id), 0);
+    for (const [id, score] of scores) assert.equal(p.score(id), score);
+  }
   await viewer.denied('restart');
   h.send('restart');
   await all(s => !s.g && s.people.every(p => p.score === 0));

@@ -42,8 +42,32 @@ function lastRound(r) {
   assert.equal(view(r).phase, 'writeBongo');
 }
 
+function openVote(r) {
+  const { prompt, cues } = view(r);
+  assert.equal(view(r).phase, 'promptBongo');
+  assert.ok(!('options' in view(r)));
+  next(r);
+  const first = view(r);
+  assert.equal(first.phase, 'previewBongo');
+  assert.equal(first.options.length, 1);
+  assert.equal(first.clockMs, first.round === 3 ? 3500 : 1800);
+  next(r);
+  const both = view(r);
+  assert.equal(both.phase, 'secondBongo');
+  assert.equal(both.options.length, 2);
+  assert.deepEqual(both.options[0], first.options[0]);
+  assert.equal(both.clockMs, first.clockMs);
+  next(r);
+  const g = view(r);
+  assert.equal(g.phase, 'voteBongo');
+  assert.equal(g.clockMs, 20_000);
+  assert.equal(g.prompt, prompt);
+  assert.deepEqual(g.options, both.options);
+  for (const stage of [first, both, g]) assert.deepEqual(stage.cues, cues);
+}
+
 test('The full deck has 240 graded, unique cards, distinct spare lines and complete bot triples', () => {
-  assert.deepEqual(Object.keys(packs).sort(), ['absurd', 'chat', 'classic', 'newyear']);
+  assert.deepEqual(Object.keys(packs).sort(), ['absurd', 'chat', 'classic', 'night']);
   const unique = new Set();
   for (const pack of Object.values(packs)) {
     for (const level of ['easy', 'medium', 'final']) {
@@ -52,6 +76,11 @@ test('The full deck has 240 graded, unique cards, distinct spare lines and compl
       for (const [q, ...lines] of pack[level]) {
         assert.ok(q.trim());
         unique.add(q.trim().toLowerCase());
+        if (final) {
+          const labels = lines.pop();
+          assert.ok(Array.isArray(labels) && labels.length === 3);
+          assert.ok(labels.every(label => typeof label === 'string' && label.trim()));
+        }
         assert.equal(lines.length, final ? 3 : 2);
         if (!final) assert.notEqual(lines[0], lines[1]);
         assert.ok(lines.every(line => line.trim() && line.length <= (final ? 60 : 100)));
@@ -113,9 +142,9 @@ test('Each writer has two private assignments and two opponents, even across a r
       assert.equal(taskIds.size, n * 2);
       assert.ok([...byPrompt.values()].every(ids => ids.length === 2));
       assert.equal(new Set([...byPrompt.values()].map(ids => ids.join('/'))).size, n);
-      assert.equal(view(r).phase, 'voteBongo');
+      openVote(r);
       while (r.g.phase !== 'boardBongo') next(r);
-      assert.equal(view(r).clockMs, 12_000);
+      assert.equal(view(r).clockMs, 4_500);
       next(r);
     }
   }
@@ -142,9 +171,70 @@ test('The server rejects forged assignments, duplicate submissions and invalid b
   deny(r, 'p1', 'pauseBongo');
 });
 
+test('Question and both previews expose only the current lines and reject premature votes', () => {
+  for (const final of [false, true]) {
+    const r = fresh(5);
+    if (final) lastRound(r);
+    watch(r, 'watch');
+    submitAll(r);
+    const duel = r.g.duels[0];
+    let now = 0;
+    for (const [i, stage] of ['promptBongo', 'previewBongo', 'secondBongo'].entries()) {
+      const state = view(r, 'watch', now);
+      assert.equal(state.phase, stage);
+      assert.equal(state.prompt, duel.prompt);
+      assert.equal(state.remainingMs, state.clockMs);
+      if (i === 0) {
+        assert.ok(state.clockMs >= 2800 && state.clockMs <= 5000);
+        assert.ok(!('options' in state));
+      } else {
+        assert.equal(state.clockMs, final ? 3500 : 1800);
+        assert.deepEqual(state.options, duel.options.slice(0, i).map(o => ({ lines: o.lines })));
+      }
+      for (const key of ['canVote', 'duels', 'votes', 'voted', 'mine', 'tasks', 'total', 'reason']) {
+        assert.ok(!(key in state));
+      }
+      for (const id of [...r.g.players, 'watch']) {
+        assert.deepEqual(view(r, id, now), state);
+        deny(r, id, 'pickBongo', { index: 0, bis: true }, now);
+      }
+      assert.ok(!r.g.bisUsed.length);
+      act(r, r.host, 'pauseBongo', {}, now + 300);
+      Object.assign(r, JSON.parse(JSON.stringify(r)));
+      now += 10_000;
+      assert.equal(tickBongo(r, now), false);
+      assert.equal(view(r, 'watch', now).remainingMs, state.clockMs - 300);
+      act(r, r.host, 'pauseBongo', {}, now);
+      now += state.clockMs - 300;
+      assert.equal(tickBongo(r, now - 1), false);
+      assert.equal(tickBongo(r, now), true);
+    }
+    const ballot = view(r, 'watch', now);
+    assert.ok(ballot.canVote);
+    assert.equal(ballot.remainingMs, 20_000);
+    assert.equal(tickBongo(r, now + 19_999), false);
+    assert.equal(tickBongo(r, now + 20_000), true);
+    assert.equal(view(r).phase, 'revealBongo');
+  }
+});
+
+test('Older saved finals still get usable cues for writing, voting and revealing', () => {
+  const r = fresh(3);
+  lastRound(r);
+  r.g.duels.forEach(d => delete d.cues);
+  const expected = ['Строка 1', 'Строка 2', 'Строка 3'];
+  assert.deepEqual(view(r).tasks[0].cues, expected);
+  submitAll(r);
+  assert.deepEqual(view(r).cues, expected);
+  openVote(r);
+  next(r);
+  assert.deepEqual(view(r).cues, expected);
+});
+
 test('Anonymous voting, late spectators, disconnected votes, bonus ownership and score reveal', () => {
   const r = fresh();
   submitAll(r);
+  openVote(r);
   watch(r, 'late');
   const g = view(r, 'late');
   assert.equal(g.phase, 'voteBongo');
@@ -179,6 +269,7 @@ test('Anonymous voting, late spectators, disconnected votes, bonus ownership and
   assert.equal(result.options[1].points, 0);
   assert.equal(r.people.find(p => p.id === result.options[0].author).score, 1350);
   next(r);
+  openVote(r);
   r.people.at(-1).online = true;
   deny(r, 'late', 'pickBongo', { index: 1, bis: true });
   vote(r, 'late', 1);
@@ -187,6 +278,7 @@ test('Anonymous voting, late spectators, disconnected votes, bonus ownership and
 test('Distinct automatic replies, half points, ties and proportional awards', () => {
   const r = fresh();
   submitAll(r, true);
+  openVote(r);
   const [a, b] = voters(r);
   vote(r, a, 0, true);
   vote(r, b, 1);
@@ -197,6 +289,7 @@ test('Distinct automatic replies, half points, ties and proportional awards', ()
   assert.deepEqual(g.options.map(o => o.points), [325, 250]);
   while (r.g.round < 2) next(r);
   submitAll(r);
+  openVote(r);
   watch(r, 'late');
   voters(r).forEach((id, i) => vote(r, id, i === 0 ? 1 : 0));
   assert.equal(view(r).reason, 'win');
@@ -206,6 +299,7 @@ test('Distinct automatic replies, half points, ties and proportional awards', ()
 test('A departing judge only closes a ballot with votes, and never during a pause', () => {
   const r = fresh();
   submitAll(r);
+  openVote(r);
   const [a, b] = voters(r);
   const other = r.people.find(p => p.id === b);
   other.online = false;
@@ -237,6 +331,9 @@ test('Skipped, matching and missing answers cannot cause a second award', () => 
   next(r);
   const seen = [];
   while (r.g.phase !== 'boardBongo') {
+    assert.equal(view(r).phase, 'promptBongo');
+    assert.ok(!('options' in view(r)));
+    next(r);
     const g = view(r);
     assert.equal(g.phase, 'revealBongo');
     seen.push(g.reason);
@@ -265,20 +362,27 @@ test('Only the host can pause. Timers resume on the server, including after a re
   deny(r, r.host, 'nextBongo', {}, 501_000);
   assert.equal(tickBongo(r, 500_999), false);
   assert.equal(tickBongo(r, 501_000), true);
+  assert.equal(view(r).phase, 'promptBongo');
+  const time = 501_000 + view(r).clockMs;
+  assert.equal(tickBongo(r, time), true);
   assert.equal(view(r).clockMs, 8_000);
-  assert.equal(tickBongo(r, 509_000), true);
+  assert.equal(tickBongo(r, time + 8_000), true);
   assert.equal(view(r).number, 2);
   const playing = fresh();
   submitAll(playing);
+  openVote(playing);
   assert.equal(tickBongo(playing, 20_000), true);
   assert.equal(view(playing).reason, 'none');
   assert.ok(view(playing).options.every(o => o.points === 0));
 });
 
-test('Final duels compare triples, only the least-scoring odd player faces a bot, results are terminal', () => {
+test('Final duels compare triples and face adjacent ranks, from the last place to the leaders', () => {
+  const cards = new Map(Object.values(packs).flatMap(pack => pack.final).map(card => [card[0], card]));
   for (let n = 3; n <= 8; n++) {
     const r = fresh(n);
-    r.people.at(-1).score = -1;
+    r.people.forEach((p, i) => p.score = [6, 3, 5, 8, 2, 1, 7, 4][i]);
+    const rank = r.people.slice().sort((a, b) => a.score - b.score).map(p => p.id);
+    if (n % 2) rank.unshift('bot');
     lastRound(r);
     const g = view(r);
     assert.equal(g.clockMs, 105_000);
@@ -288,19 +392,30 @@ test('Final duels compare triples, only the least-scoring odd player faces a bot
     deny(r, r.host, 'answerBongo', { id, lines: ['а'] });
     deny(r, r.host, 'answerBongo', { id, lines: ['а', 'б', 'в'.repeat(61)] });
     assert.ok(g.players.every(id => view(r, id).tasks.length === 1));
+    const labels = new Map(g.players.map(id => {
+      const task = view(r, id).tasks[0];
+      assert.equal(task.cues.length, 3);
+      if (cards.get(task.prompt)[4]) assert.deepEqual(task.cues, cards.get(task.prompt)[4]);
+      return [task.prompt, task.cues];
+    }));
     submitAll(r);
     const writers = [];
     for (let i = 1; i <= g.count; i++) {
       assert.equal(view(r).number, i);
+      assert.deepEqual(view(r).cues, labels.get(view(r).prompt));
+      openVote(r);
       assert.equal(view(r).total, n % 2 ? null : n - 2);
       assert.ok(view(r).options.every(o => o.lines.length === 3 && !o.author));
       for (const id of voters(r)) vote(r, id, 1);
       const result = view(r);
       assert.equal(result.phase, 'revealBongo');
+      assert.deepEqual(result.cues, labels.get(result.prompt));
       assert.equal(result.total, result.voted);
       assert.equal(result.options[1].points, result.voted === 1 ? 3000 : 3600);
       const pair = result.options.map(o => o.author);
-      if (pair.includes('bot')) assert.ok(pair.includes(r.people.at(-1).id));
+      assert.deepEqual(new Set(pair), new Set(rank.splice(0, 2)));
+      const bot = result.options.find(o => o.author === 'bot');
+      if (bot) assert.deepEqual(bot.lines, cards.get(result.prompt).slice(1, 4));
       writers.push(...pair);
       next(r);
     }
@@ -314,6 +429,26 @@ test('Final duels compare triples, only the least-scoring odd player faces a bot
 });
 
 const prompts = r => new Set(r.g.players.flatMap(id => view(r, id).tasks.map(t => t.prompt)));
+
+test('Retired card indices are discarded and the first three duels cannot repeat the adult source', () => {
+  const r = room(8);
+  r.bongoHistory = { 'newyear/medium': [1], 'chat/easy': [1, 2, 3] };
+  for (let i = 0; i < 36; i++) {
+    r.people = room(3 + i % 6).people;
+    startBongo(r, 0);
+    if (i === 0) {
+      assert.ok(!('newyear/medium' in r.bongoHistory));
+      assert.equal(Object.values(r.bongoHistory).flat().length, 3);
+    }
+    for (const level of ['easy', 'medium', 'final']) {
+      const first = r.g.duels.slice(0, 3);
+      assert.ok(first.filter(d => packs.night[level].some(([q]) => d.prompt === q)).length <= 1);
+      while (!['boardBongo', 'finished'].includes(r.g.phase)) next(r);
+      if (r.g.phase === 'boardBongo') next(r);
+    }
+    r.g = null;
+  }
+});
 
 test('One automatic rotation covers 96 / 96 / 48 distinct cards, including across saved games', () => {
   const r = room(8);
@@ -354,7 +489,9 @@ test('Existing history survives an uneven boundary, with no duplicate even withi
   next(r);
   const first = [];
   for (let i = 0; i < 4; i++) {
+    assert.equal(view(r).phase, 'promptBongo');
     first.push(view(r).prompt);
+    next(r);
     next(r);
   }
   assert.deepEqual(first.sort(), remaining.sort());

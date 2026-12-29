@@ -18,7 +18,7 @@ const games=[
   ['bluff','Я такого не говорил!','Блеф · от 2 игроков · 18+','bluff'],
   ['who','Кто из нас, блин?','Голосование · 15 вопросов · 18+','who'],
   ['dare','Слабо?','Аукцион · 20 секунд на ответ','dare'],
-  ['bongo','Бонгохлыст','Дуэли шуток · 3–8 игроков','bongo']
+  ['bongo','Бонгохлыст','Дуэли шуток · 3–8 игроков · 18+','bongo']
 ];
 export function gamePicker(mode,interactive,create=false) {
   return `<div class="gamePicker${create?' compact':''}" role="group" aria-label="Выбор игры">${games.map(([key,title,about,art])=>{

@@ -11,8 +11,7 @@
 .bongoHero .star{width:94%;margin-top:28px}
 .asSpectator,.bongoBis{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
 .asSpectator input,.bongoBis input{width:23px;height:23px;flex-shrink:0;accent-color:var(--purple);margin:0;cursor:pointer}
-.bongoInfo{margin:18px 0 0}
-.bongoInfo{background:#f6f2ff;padding:17px;border-radius:14px;margin-bottom:12px}
+.bongoInfo{margin:18px 0 12px;background:#f6f2ff;padding:17px;border-radius:14px}
 .quizSets p{margin-top:9px}
 .quizSets{margin-top:18px}
 .quizSets+.slots{margin-top:0}
@@ -24,16 +23,16 @@
 .bongoSlots{margin-top:18px;grid-template-columns:1fr 1.65fr}
 .bongoSlots label{font-size:15px}
 .bongoSlots select{height:46px}
-.bongoGame{--tone:#b4f4de;max-width:1110px;margin:auto}
+.bongoGame{--tone:#b4f4de;max-width:1040px;margin:auto}
 .bongoGame.round2{--tone:#ffc6dd}
 .bongoGame.round3{--tone:#ffe681}
 .bongoTitle span{color:var(--purple)}
 .bongoTitle .note{margin-top:5px}
 .bongoGame .tool{min-height:44px}
-.bongoGame .scores .person{gap:8px;flex-wrap:nowrap}
+.bongoGame:has(.bongoWrite,.bongoBoard){max-width:800px}
 .bongoStandings>.note{margin-top:15px}
-.bongoGame .scores .pts{font-size:14px}
-.bongoGame .scores .avatar{width:32px}
+.bongoBoard .pname{min-width:0}
+.bongoBoard .avatar{width:36px}
 .bongoRound,.bongoWin{display:flex;align-items:center;gap:18px}
 .bongoRound{justify-content:space-between;margin-bottom:16px}
 .bongoRound h3{margin-top:9px;font-size:clamp(20px,2.1vw,30px)}
@@ -43,15 +42,15 @@
 .bongoTask{background:var(--tone);border:var(--line);border-radius:19px;padding:21px;display:flex;align-items:center;gap:12px}
 .bongoTask>div{flex:1}
 .bongoTask img{width:23%;max-width:148px}
-.bongoTask .tag,.bongoDuelHead .tag,.bongoWin .tag{background:white;border:2px solid var(--ink);margin-bottom:11px}
-.bongoTask h2,.bongoDuelHead h2{font-size:clamp(19px,1.8vw,26px);line-height:1.32;text-wrap:pretty}
+.bongoTask .tag{background:white;border:2px solid var(--ink);margin-bottom:11px}
+.bongoTask h2{font-size:clamp(19px,1.8vw,26px);line-height:1.32;text-wrap:pretty}
 #bongoReply{margin-top:22px}
 #bongoReply legend{margin-bottom:10px;font-size:18px}
 #bongoReply fieldset[disabled]{opacity:.64}
 #bongoText{display:block;min-height:108px;resize:vertical;font-size:18px;padding-bottom:30px}
-.bongoLine{position:relative;margin:0 0 10px}
-.bongoLine b{position:absolute;left:11px;top:50%;transform:translateY(-50%);background:var(--tone);color:var(--ink);font:700 14px var(--title);border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
-.bongoLine input{padding-left:46px}
+.bongoLine{display:grid;grid-template-columns:30% minmax(0,1fr);align-items:center;gap:12px;margin:0 0 11px}
+.bongoLine>span{display:flex;align-items:center;gap:8px;font-size:15px;line-height:1.2}
+.bongoLine b{flex:none;background:var(--tone);font:700 14px var(--title);border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
 .bongoSend{display:flex;gap:14px;align-items:center;margin-top:16px}
 .bongoSend .primary{flex:1;font-size:17px;min-height:52px}
 .bongoSend .plain{min-height:44px}
@@ -59,57 +58,207 @@
 .bongoWait{display:grid;justify-items:center;gap:10px;text-align:center;padding:18px 0}
 .bongoWait img{width:min(230px,70%);margin-bottom:8px}
 .bongoWait .note{font-size:17px}
-.bongoTools{display:flex;gap:14px;max-width:calc(100% - clamp(245px,23vw,300px) - 24px);justify-content:center;align-items:center;margin:20px auto 0 0}
+.bongoTools{display:flex;gap:14px;justify-content:center;align-items:center;margin:22px auto 0}
 .bongoTools .tool{background:#fff;box-shadow:2px 2px var(--ink)}
-.bongoGame:has(.bongoBoard) .bongoTools{margin-inline:auto}
-.bongoDuelHead,.bongoWin{padding:18px 20px;background:var(--tone);border:var(--line);border-radius:18px}
-.bongoHint{font:700 clamp(16px,1.5vw,20px)/1.35 var(--title);text-align:center;margin:24px auto 15px;letter-spacing:-.03em}
-.bongoPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.bongoSide{display:grid;grid-template-rows:1fr auto;min-width:0}
-.bongoChoice{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:13px;width:100%;padding:16px 18px 22px;min-height:165px;border:var(--line);box-shadow:4px 5px var(--ink);border-radius:20px;background:#ffe0eb;overflow-wrap:anywhere}
-.bongoSide:nth-child(2) .bongoChoice{background:#ccf7ec}
-.bongoChoice.best,.bongoChoice.picked{outline:3px solid var(--purple);outline-offset:3px}
-.bongoLetter{font:700 15px var(--title);display:inline-flex;align-self:start;align-items:center;gap:6px;background:#fff;padding:6px 10px;border:2px solid var(--ink);border-radius:12px}
-.bongoLetter svg{width:17px;height:17px}
-.picked .bongoLetter{background:var(--purple);color:white}
-.best .bongoLetter{background:var(--yellow);color:var(--ink)}
-.bongoJoke{flex:1;display:grid;align-content:center;font-size:clamp(19px,1.85vw,27px);font-weight:800;line-height:1.3;text-align:center;gap:10px;overflow-wrap:anywhere;min-width:0}
-.bongoJoke>span{display:block;min-width:0}
-.triple .bongoJoke{text-align:left;font-size:clamp(17px,1.58vw,23px)}
-.triple .bongoJoke span{display:grid;grid-template-columns:18px minmax(0,1fr);gap:7px}
-.triple .bongoJoke small{font-weight:800;opacity:.65}
-.bongoBis{width:fit-content;margin:22px auto 0;padding:10px 18px;background:#f4f0ff;border-radius:16px;font-weight:750}
+.bongoScript>span{display:inline-block;max-width:100%;vertical-align:bottom}
+.bongoWrite .bongoTask{min-height:146px}
+.bongoShow{
+  --burst:#8653f1;--sky:#6731d2;
+  position:relative;isolation:isolate;overflow:hidden;
+  color:#fff;background:var(--sky);
+  padding:clamp(22px,3vw,40px);padding-top:18px;
+}
+.round2 .bongoShow{--burst:#8952da;--sky:#5823af}
+.round3 .bongoShow{--burst:#7343d4;--sky:#442199}
+.bongoShow:before{
+  content:"";position:absolute;inset:0;z-index:-2;
+  background:radial-gradient(ellipse at 50% 46%,transparent 25%,var(--sky) 86%),
+    repeating-conic-gradient(from -4deg at 50% 46%,var(--burst) 0deg 9deg,transparent 9deg 18deg);
+}
+.bongoShow:after{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(#fff2 1.2px,transparent 1.6px) center/18px 18px;
+  mask-image:linear-gradient(90deg,black,transparent 34% 66%,black)
+}
+.bongoMeta{display:flex;position:relative;align-items:center;justify-content:center;gap:9px;min-height:64px}
+.bongoRoundName,.bongoMultiplier,.bongoShow .tag{font-weight:800;font-size:16px}
+.bongoMeta .tag,.bongoBreak .tag{font-weight:800;background:var(--tone);color:var(--ink);border:2px solid;transform:rotate(-2deg);box-shadow:1px 2px var(--ink)}
+.bongoMultiplier{color:var(--ink);background:var(--yellow);border:2px solid;padding:4px 8px;transform:rotate(5deg);border-radius:11px}
+.bongoTime{position:absolute;right:0;color:var(--ink)}
+.bongoTime .whoClock{width:62px;background-color:white}
+.bongoTime.quiet .whoClock{visibility:hidden}
+.bongoDuelHead h2{max-width:900px;margin:14px auto 0;text-align:center;text-wrap:balance;font-size:clamp(22px,2.4vw,36px);line-height:1.3;text-shadow:0 3px #37177c}
+.bongoDuelHead h2:before,.bongoDuelHead h2:after{
+  content:"";position:absolute;top:24px;left:6%;width:28px;height:36px;
+  background:var(--yellow);clip-path:polygon(50% 0,62% 35%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 35%)
+}
+.bongoDuelHead h2:after{left:10%;top:48px;width:13px;height:17px;background:#ffb6db}
+.bongoPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px;margin:44px auto 0;color:var(--ink);position:relative}
+.bongoSide{--shell:#ff86b3;--tilt:-12deg;--from:-26px;display:grid;grid-template-rows:1fr auto;min-width:0}
+.bongoSide:nth-child(2){--shell:#67eac6;--tilt:12deg;--from:26px}
+.bongoBubble,.bongoRest{position:relative;min-width:0;display:grid;min-height:177px}
+.bongoChoice{
+  border:3px solid;border-radius:25px;padding:31px 25px 24px;
+  background:#fffdf6;box-shadow:0 7px var(--shell),0 10px var(--ink);
+  height:100%;width:100%;display:grid;place-items:center;overflow-wrap:anywhere;position:relative;
+}
+.bongoDrum{width:68px;display:block;transform:rotate(var(--tilt));pointer-events:none}
+.bongoBubble>.bongoDrum{position:absolute;right:9px;top:-35px}
+.bongoLetter{
+  position:absolute;display:grid;place-items:center;top:-18px;left:14px;
+  color:var(--ink);background:var(--shell);border:var(--line);border-radius:13px;
+  width:44px;height:40px;font:800 21px/1 var(--title);transform:rotate(-6deg);box-shadow:1px 2px var(--ink)
+}
+.picked .bongoChoice{background:#fff2b0}
+.picked .bongoLetter,.best .bongoLetter{background:var(--yellow)}
+.best .bongoChoice{background:#fff1a7;box-shadow:0 7px var(--yellow),0 10px var(--ink)}
+.bongoChoice:focus-visible{outline:4px solid var(--yellow);outline-offset:6px}
+.bongoRest{place-content:center;justify-items:center;gap:12px}
+.bongoRest .bongoDrum{width:94px}
+.bongoRest span{display:flex;gap:7px}
+.bongoRest i{display:block;width:9px;height:9px;border-radius:50%;background:#fff}
+.bongoJoke{display:grid;gap:13px;width:100%;min-width:0;font:800 clamp(20px,2.2vw,32px)/1.24 Manrope,sans-serif;text-align:center;text-wrap:pretty}
+.bongoJoke>span{min-width:0}
+.triple .bongoJoke{text-align:left;font-size:clamp(18px,1.58vw,24px)}
+.triple .bongoJoke small{display:block;font:800 14px/1.26 Manrope,sans-serif;color:#654099;margin-bottom:2px}
+.triple .bongoRest{min-height:235px}
+.bongoHint{font:700 clamp(16px,1.5vw,21px)/1.35 var(--title);text-align:center;letter-spacing:-.02em;margin-top:38px}
+.bongoHint:empty{margin-top:15px}
+.bongoBis{width:fit-content;margin:14px auto 0;padding:9px 16px;background:#f4f0ff;color:var(--ink);border:2px solid;border-radius:16px;font-weight:750}
 .bongoBis:has(:checked){background:var(--yellow)}
 .bongoBis small{display:block;color:#575164;font-size:13px}
-.bongoCredits{text-align:center;margin-top:20px}
-.bongoCredits .row{justify-content:center;gap:8px}
-.bongoCredits .avatar,.botFace{width:34px}
-.bongoCredits .gain{font-size:15px}
-.bongoCredits .note{margin:7px auto}
+.bongoShow .bongoProgress{max-width:450px;margin-inline:auto;text-align:center}
+.bongoShow .meter>div{background:var(--yellow)}
+.bongoCredits{text-align:center;margin-top:29px;color:white;font-size:15px}
+.bongoAuthor{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;line-height:1.2}
+.bongoAuthor .avatar,.botFace{width:39px}
+.bongoAuthor strong{min-width:0}
+.bongoAuthor .gain{color:var(--ink);background:var(--yellow);border:2px solid;padding:6px 9px;border-radius:10px;font:700 16px var(--title);white-space:nowrap;transform:rotate(3deg)}
+.bongoCredits p{margin:6px 0;font-weight:800}
 .bongoFans{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
-.bongoFans span{background:#f0ebff;padding:4px 9px;border-radius:10px;font-size:14px}
-.bongoFans b{color:#6033bc}
+.bongoFans .fan{display:inline-flex;align-items:center;gap:5px;background:#fff;color:var(--ink);font-weight:800;padding:3px 8px 3px 4px;border-radius:30px;font-size:14px;border:2px solid;min-width:0}
+.fan .avatar{width:21px}
+.fan b{color:#6033bc}
+.bongoBreak{display:grid;justify-items:center;gap:16px;min-height:390px;text-align:center;padding:35px 20px}
+.bongoBreak img{width:min(190px,55%)}
+.bongoBreak p{max-width:30em;font-size:19px;font-weight:800}
+.bongoBreak .whoClock{color:var(--ink)}
+.bongoBreak h2{font-size:clamp(23px,4vw,52px);color:var(--tone);text-shadow:2px 4px var(--ink)}
 .bongoBoard{max-width:710px;margin:auto}
 .bongoBoard>.note{margin:18px 0;font-size:17px}
 .bongoBoard .roster{margin-top:18px}
 .bongoBoard .large{margin-top:24px}
-.bongoWin>svg{width:70px;height:70px;fill:var(--yellow);flex-shrink:0}
-.bongoChamps{font-size:clamp(22px,2.5vw,37px);margin:24px 0;color:#6033bc;text-align:center}
+.bongoWin{padding:21px;background:var(--tone);border:var(--line);border-radius:18px}
+.bongoWin>svg{width:78px;height:78px;fill:var(--yellow);flex-shrink:0;transform:rotate(-10deg)}
+.bongoWin h2{font:800 18px/1.25 Manrope}
+.bongoChamps{font-size:clamp(21px,2.5vw,37px);margin-top:5px;color:#5626c0}
+@media(min-width:621px){
+  .inside:has(.bongoGame){margin-top:5px}
+  .bongoGame .gameTop{margin-bottom:16px}
+  .bongoTitle{display:flex;gap:12px;align-items:center}
+  .bongoTitle h2{font-size:clamp(20px,2.1vw,30px)}
+  .bongoTitle .note{margin:0}
+  .bongoShow{padding-bottom:24px}
+  .bongoShow .bongoProgress{margin-top:14px}
+  .bongoDuelHead h2{margin-top:6px}
+  .bongoMeta{min-height:60px}
+  .bongoTools{margin-top:17px}
+  .bongoHint{margin-top:28px}
+  .bongoHint:empty{margin-top:10px}
+  @supports(grid-template-rows:subgrid){
+    .bongoPair{grid-template-rows:auto auto;row-gap:0}
+    .bongoSide{grid-row:span 2;grid-template-rows:subgrid}
+  }
+}
 @media (hover:hover){
-  .bongoGame button.bongoChoice:hover{transform:translateY(-3px);background:#fff3b7;box-shadow:4px 7px var(--ink)}
+  .bongoGame button.bongoChoice:hover{transform:translateY(-4px);background:#fff3b7;box-shadow:0 9px var(--shell),0 12px var(--ink)}
   button.quizPack:hover,.bongoTools button:hover{transform:translateY(-2px)}
 }
 @media(prefers-reduced-motion:no-preference){
- .bongoHero .star,.bongoChamps,.bongoChoice.best .bongoLetter{animation:appear .38s ease-out}
+  .bongoHero .star,.entering .bongoWrite,.entering .bongoBreak,.entering .bongoBoard{animation:appear .32s ease-out}
+  .entering:is(.promptBongo,.writeBongo) .bongoScript>span{animation:wordBeat .32s var(--delay) both cubic-bezier(.15,.83,.3,1.4)}
+  .entering.writeBongo #bongoReply{animation:appear .26s .32s backwards}
+  .bongoRest .bongoDrum,.bongoWait img{animation:drumHop .66s ease-in-out infinite alternate}
+  .bongoSide:last-child .bongoRest .bongoDrum{animation-delay:-.65s}
+  .bongoRest i{animation:bongoDot 1s infinite}
+  .bongoRest i:nth-child(2){animation-delay:.14s}
+  .bongoRest i:nth-child(3){animation-delay:.28s}
+  .entering.previewBongo .bongoSide:first-child .bongoBubble,.entering.secondBongo .bongoSide:last-child .bongoBubble{animation:answerBeat .42s both cubic-bezier(.14,.74,.36,1.3)}
+  .entering.previewBongo .bongoSide:first-child .bongoJoke>span,.entering.secondBongo .bongoSide:last-child .bongoJoke>span{animation:wordBeat .32s calc(.14s + .45s * var(--n)) both}
+  .entering .bongoCredits,.entering .bongoChamps,.entering .bongoBreak h2,.entering.voteBongo .bongoHint{animation:wordBeat .33s .12s both}
+  .entering .bongoCredits .gain,.entering .best .bongoLetter{animation:answerBeat .4s .54s backwards cubic-bezier(.16,.76,.35,1.35)}
+  .entering .bongoFans .fan{animation:wordBeat .29s calc(.26s + .08s * var(--n)) both}
+  .entering .bongoStandings,.entering .bongoBoard>.large{animation:appear .4s 1.1s backwards}
+  @keyframes wordBeat{from{opacity:0;transform:translateY(10px) scale(.93)}to{opacity:1;transform:none}}
+  @keyframes answerBeat{from{opacity:0;transform:translateX(var(--from)) rotate(var(--tilt)) scale(.68)}to{opacity:1;transform:none}}
+  @keyframes drumHop{from{translate:0 4px;scale:1.04 .95}to{translate:0 -8px;scale:.98 1.03}}
+  @keyframes bongoDot{0%,55%,100%{opacity:.42;transform:none}25%{opacity:1;transform:translateY(-5px)}}
 }
+@media(max-width:800px){
+  .bongoGame .bongoShow{padding:13px 20px 24px}
+  .bongoDuelHead h2{font-size:21px;margin-top:11px}
+  .bongoMeta{min-height:52px;gap:6px}
+  .bongoMeta .tag,.bongoRoundName,.bongoMultiplier{font-size:13px}
+  .bongoPair{column-gap:25px}
+  .bongoChoice{padding:25px 16px 16px;border-radius:20px}
+  .bongoShow .bongoTime .whoClock{width:50px}
+  .bongoTime .whoClock b{font-size:16px}
+  .bongoTime .whoClock small{font-size:10px}
+  .bongoDrum{width:57px}
+  .bongoBubble>.bongoDrum{top:-29px}
+  .bongoLetter{height:34px;width:38px;font-size:18px}
+  .bongoGame .bongoBreak{padding-block:26px}
+}
+@media(max-width:620px){
+  .bongoGame .bongoShow{padding:9px 14px 20px}
+  .bongoDuelHead h2:before,.bongoDuelHead h2:after{display:none}
+  .bongoDuelHead h2{font-size:clamp(16px,4.55vw,21px);line-height:1.3;margin:5px auto 0}
+  .bongoPair{grid-template-columns:minmax(0,1fr);margin:29px auto 0;gap:32px}
+  .bongoMeta{justify-content:start;padding-right:46px;min-height:47px}
+  .bongoMeta .tag,.bongoRoundName,.bongoMultiplier{font-size:12px}
+  .bongoMeta .tag{padding:5px 7px}
+  .bongoMultiplier{padding:3px 6px}
+  .bongoShow .bongoTime .whoClock{width:44px}
+  .bongoTime .whoClock:before{inset:4px}
+  .bongoTime .whoClock small{display:none}
+  .bongoLetter{height:27px;width:31px;top:-14px;left:10px;font-size:15px;border-radius:9px}
+  .bongoLetter svg{width:17px}
+  .bongoDrum{width:43px}
+  .bongoBubble>.bongoDrum{right:7px;top:-22px}
+  .bongoRest,.bongoBubble,.triple .bongoRest{min-height:83px}
+  .bongoRest{display:flex;align-items:center;justify-content:center;gap:10px}
+  .bongoRest .bongoDrum{width:66px}
+  .bongoRest i{width:6px;height:6px}
+  .bongoChoice{padding:16px 11px 11px;border-radius:16px;border-width:2px;box-shadow:0 4px var(--shell),0 6px var(--ink)}
+  .bongoJoke{font-size:18px}
+  .triple .bongoJoke{font-size:16px;gap:6px;line-height:1.18}
+  .triple .bongoJoke small{font-size:12px}
+  .bongoHint{margin-top:23px}
+  .bongoHint:empty{margin:0}
+  .bongoBis{margin-top:10px;padding:7px 12px}
+  .bongoProgress{font-size:14px}
+  .bongoCredits{margin-top:18px;font-size:13px}
+  .bongoAuthor{font-size:16px;gap:7px}
+  .bongoAuthor .avatar,.botFace{width:28px}
+  .bongoAuthor .gain{font-size:13px;padding:3px 6px}
+  .bongoCredits p{margin:5px 0}
+  .bongoLine{display:block}
+  .bongoLine>span{font-size:14px;margin-bottom:5px}
+  .bongoLine input{padding:10px 12px}
+  .bongoLine b{width:21px;height:21px;font-size:12px}
+  .bongoGame .bongoBreak{padding-block:24px}
+  .bongoWrite .bongoTask{min-height:0}
+}
+@media(max-width:380px){
+  .bongoRoundName{max-width:52px;line-height:1.18}
+  .bongoGame .bongoMeta .tag{font-size:11px;padding:4px 5px}
+  .bongoGame .bongoMultiplier{font-size:11px;padding:2px 4px}
+}
+
 @media(max-width:1050px){
   .inside .gameChoice strong{font:800 15px/1.2 Manrope}
   .inside .gamePicker{gap:11px}
   .compact .gameChoice:last-child small{display:none}
-}
-@media(max-width:960px){
-  .bongoTools{max-width:100%}
-  .bongoGame .scores .person{gap:6px}
 }
 @media(max-width:800px){
   .inside .gamePicker{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -123,10 +272,10 @@
   .bongoStage,.bongoBoard{padding:18px}
   .bongoGame .whoClock{width:66px}
   .bongoGame .whoClock b{font-size:19px}
+  .bongoGame .bongoTime .whoClock b{font-size:16px}
   .bongoGame .whoClock:before{inset:5px}
   .bongoTitle h2{font-size:21px}
   .bongoTask{padding:16px}
-  .bongoChoice{padding:14px;min-height:135px}
   .bongoWin h2{font-size:20px}
 }
 @media(max-width:600px){
@@ -137,27 +286,13 @@
   .bongoTask img{display:none}
   .bongoRound{margin-bottom:13px}
   .bongoRound .tag{font-size:12px;padding:6px 8px}
-  .bongoTask h2,.bongoDuelHead h2{font-size:18px}
-  .bongoDuelHead{padding:14px}
-  .bongoPair{grid-template-columns:minmax(0,1fr);gap:14px}
-  .bongoSide{gap:3px}
-  .bongoChoice{flex-direction:row;align-items:center;min-height:92px;gap:10px;border-radius:15px;box-shadow:2px 3px var(--ink);padding:13px}
-  .bongoJoke{text-align:left;font-size:18px}
-  .bongoLetter{align-self:center;font-size:13px;padding:5px 8px}
-  .picked .bongoLetter{font-size:0;gap:0}
-  .bongoCredits{margin-top:8px}
-  .bongoCredits .avatar{width:27px}
-  .bongoHint{margin:18px auto 12px}
+  .bongoTask h2{font-size:18px}
   .bongoSend{flex-direction:column;gap:9px}
   .bongoSend .primary{width:100%;min-height:50px}
   .bongoProgress:not(:empty){margin-top:16px}
   .bongoWin{gap:12px;padding:14px}
   .bongoWin>svg{width:46px;height:46px}
-  .bongoGame .scores .roster{grid-template-columns:1fr}
   .bongoTools{gap:8px}
-  .bongoGame .playarea{display:contents}
-  .bongoGame{display:flex;flex-direction:column}
-  .bongoGame .scores{order:2;margin-top:20px}
 }
 @media(max-width:420px){
   .compact .gameChoice:last-child small{display:none}
@@ -170,7 +305,7 @@
   .bongoGame .gameTop .row{width:100%;justify-content:space-between}
   .bongoTools button{padding:8px}
   .bongoSend .primary{font-size:15px}
-  .bongoTask h2,.bongoDuelHead h2{font-size:17px}
+  .bongoTask h2{font-size:17px}
 }
 @media(max-width:360px){
   .bongoHero .badge{font-size:11px}

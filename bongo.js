@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const packs = JSON.parse(readFileSync(new URL('./bongo.json', import.meta.url), 'utf8'));
+const cues = duel => duel.cues ? [...duel.cues] : ['Строка 1', 'Строка 2', 'Строка 3'];
 const person = (r, id) => r.people.find(p => p.id === id);
 const current = g => g.duels[g.number - 1];
 const normalized = text => text.normalize('NFKC').toLowerCase().replaceAll('ё', 'е');
@@ -22,9 +23,12 @@ function shuffle(items) {
   return result;
 }
 
-// One cycle per difficulty. Keep the existing per-source history keys so a
-// saved room can finish its cycle. Spread the hand evenly over all sources.
+// One cycle per difficulty. All cards in the previous edition were replaced,
+// so its indices no longer refer to the same prompts.
 function draw(r, level, count) {
+  if (packs.night && Object.keys(r.bongoHistory ?? {}).some(key => key.startsWith('newyear/'))) {
+    r.bongoHistory = {};
+  }
   const history = r.bongoHistory ??= {};
   const pools = Object.keys(packs).map(name => ({
     cards: packs[name][level], seen: history[name + '/' + level] ??= [], hand: []
@@ -36,7 +40,8 @@ function draw(r, level, count) {
       for (const pool of pools) pool.seen.length = 0;
       available = pools;
     }
-    // Break ties randomly on each draw. Do not reshuffle the finished deck:
+    // Take one card per source before taking a second, so the first three
+    // duels include at most one adult prompt. Do not reshuffle afterwards:
     // the last unseen cards must precede any cards from a new cycle.
     const pool = shuffle(available).sort((a, b) =>
       a.hand.length - b.hand.length || a.seen.length - b.seen.length)[0];
@@ -51,13 +56,12 @@ function draw(r, level, count) {
 
 function pairs(r) {
   const ids = shuffle(r.g.players);
-  if (r.g.round !== 3) return ids.map((id, i) => [id, ids[(i + 1) % ids.length]]);
+  if (r.g.round !== 3) return shuffle(ids.map((id, i) => [id, ids[(i + 1) % ids.length]]));
+  // The initial shuffle breaks score ties. Freeze every match-up before
+  // the first final duel so points won in it cannot change the later pairs.
+  ids.sort((a, b) => person(r, a).score - person(r, b).score);
   const result = [];
-  if (ids.length % 2) {
-    const last = ids.reduce((a, b) => person(r, a).score < person(r, b).score ? a : b);
-    result.push([last, 'bot']);
-    ids.splice(ids.indexOf(last), 1);
-  }
+  if (ids.length % 2) result.push([ids.shift(), 'bot']);
   while (ids.length) result.push(ids.splice(0, 2));
   return result;
 }
@@ -73,17 +77,17 @@ function round(r, now) {
   const g = r.g;
   g.round++;
   g.number = 1;
-  const matches = shuffle(pairs(r));
+  const matches = pairs(r);
   const deck = draw(r, ['easy', 'medium', 'final'][g.round - 1], matches.length);
   g.count = matches.length;
   g.duels = matches.map((pair, i) => {
-    const [prompt, ...replies] = deck[i];
-    const spares = g.round < 3 ? shuffle(replies) : [];
+    const [prompt, first, second, third, labels] = deck[i];
+    const spares = g.round < 3 ? shuffle([first, second]) : [];
     const options = shuffle(pair).map((author, j) => ({
       author, taskId: randomBytes(8).toString('hex'), spare: spares[j] ?? null,
-      lines: author === 'bot' ? replies : null, backup: false
+      lines: author === 'bot' ? [first, second, third] : null, backup: false
     }));
-    return { prompt, options, votes: [] };
+    return { prompt, cues: labels, options, votes: [] };
   });
   phase(g, 'writeBongo', now, (g.round === 3 ? 105_000 : 90_000) * (r.bongoLong ? 2 : 1));
 }
@@ -129,25 +133,33 @@ function reveal(r, now, reason) {
   phase(g, 'revealBongo', now, 8_000);
 }
 
-function ballot(r, now) {
+function introduce(g, now) {
+  const readingMs = Math.ceil(current(g).prompt.length / 2) * 100;
+  phase(g, 'promptBongo', now, Math.min(5_000, Math.max(2_800, readingMs)));
+}
+
+function preview(r, now) {
   const [a, b] = current(r.g).options.map(o => o.lines);
   if (!a || !b) return reveal(r, now, a || b ? 'miss' : 'empty');
   if (a.every((line, i) => normalized(line) === normalized(b[i]))) return reveal(r, now, 'same');
-  phase(r.g, 'voteBongo', now, 20_000);
+  phase(r.g, 'previewBongo', now, r.g.round === 3 ? 3_500 : 1_800);
 }
 
 function next(r, now) {
   const g = r.g;
   switch (g.phase) {
-    case 'writeBongo': return ballot(r, now);
+    case 'writeBongo': return introduce(g, now);
+    case 'promptBongo': return preview(r, now);
+    case 'previewBongo': return phase(g, 'secondBongo', now, g.clockMs);
+    case 'secondBongo': return phase(g, 'voteBongo', now, 20_000);
     case 'voteBongo': return reveal(r, now);
     case 'revealBongo':
       if (g.number < g.count) {
         g.number++;
-        return ballot(r, now);
+        return introduce(g, now);
       }
       g.duels = [];
-      return g.round === 3 ? phase(g, 'finished', now) : phase(g, 'boardBongo', now, 12_000);
+      return g.round === 3 ? phase(g, 'finished', now) : phase(g, 'boardBongo', now, 4_500);
     case 'boardBongo': return round(r, now);
     default: throw new Error('Партия уже закончилась.');
   }
@@ -189,7 +201,7 @@ function answer(r, id, m, now) {
     check(Array.isArray(m.lines) && m.lines.length === (final ? 3 : 1), final ? 'Заполни все три строки.' : 'Напиши ответ.');
     task.lines = m.lines.map(line => cleanLine(line, final ? 60 : 100));
   }
-  if (ready(g).length === g.players.length) ballot(r, now);
+  if (ready(g).length === g.players.length) introduce(g, now);
 }
 
 function vote(r, id, m, now) {
@@ -252,14 +264,22 @@ export function viewBongo(r, id, now = Date.now()) {
     view.tasks = [];
     for (const duel of g.duels) {
       const o = duel.options.find(o => o.author === id);
-      if (o) view.tasks.push({
-        id: o.taskId, prompt: duel.prompt, lines: o.lines && [...o.lines], backup: o.backup
-      });
+      if (!o) continue;
+      const task = { id: o.taskId, prompt: duel.prompt, lines: o.lines && [...o.lines], backup: o.backup };
+      if (g.round === 3) task.cues = cues(duel);
+      view.tasks.push(task);
     }
   }
-  if (g.phase === 'voteBongo' || g.phase === 'revealBongo') {
+  if (['promptBongo', 'previewBongo', 'secondBongo', 'voteBongo', 'revealBongo'].includes(g.phase)) {
     const duel = current(g), revealed = g.phase === 'revealBongo';
     view.prompt = duel.prompt;
+    if (g.round === 3) view.cues = cues(duel);
+    if (g.phase === 'promptBongo') return view;
+    if (g.phase === 'previewBongo' || g.phase === 'secondBongo') {
+      const shown = g.phase === 'previewBongo' ? 1 : 2;
+      view.options = duel.options.slice(0, shown).map(o => ({ lines: [...o.lines] }));
+      return view;
+    }
     view.mine = duel.votes.find(v => v.id === id)?.index ?? null;
     view.canVote = !revealed && !view.paused && view.mine === null && !owns(duel, id) && !!person(r, id)?.online;
     view.voted = duel.votes.length;

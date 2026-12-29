@@ -158,6 +158,11 @@ function offerAudience(message){
 }
 function send(ws,data){if(ws.readyState===1) ws.send(JSON.stringify(data))}
 function broadcast(r){
+  const hideScores=r.g?.mode==='bongo' && r.g.phase!=='finished';
+  const people=r.people.map(({token,...p})=>{
+    if(hideScores)delete p.score;
+    return p;
+  });
   for(const ws of live){
     if(ws.code!==r.code)continue;
     const person=r.people.find(p=>p.id===ws.id);
@@ -167,7 +172,7 @@ function broadcast(r){
       continue;
     }
     send(ws,{type:'state',code:r.code,host:r.host,me:ws.id,token:person.token,step:r.step,limit:r.limit,
-      mode:r.mode,count:r.count,revealVotes:r.revealVotes,spicy:r.spicy,people:r.people.map(({token,...p})=>p),
+      mode:r.mode,count:r.count,revealVotes:r.revealVotes,spicy:r.spicy,people,
       dareRounds:r.dareRounds,dareSpicy:r.dareSpicy,
       quizPack:r.mode==='quiz'?r.quizPack:undefined,bongoLong:r.bongoLong,
       g:r.g && views[r.mode](r,ws.id),

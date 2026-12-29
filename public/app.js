@@ -36,7 +36,20 @@ function sound(freq,duration=.12,delay=0){
 }
 function play(phase){
   if(room.g?.mode==='bongo'){
-    const notes={writeBongo:[392,523,659],voteBongo:[784,523,784],
+    // The two drums answer each other. Use the same audio switch as the rest of the site.
+    const beats={promptBongo:[230,180],previewBongo:[255],secondBongo:[355]};
+    if(beats[phase]){
+      if(ctx&&!muted)beats[phase].forEach((pitch,i)=>{
+        const at=ctx.currentTime+i*.13, drum=ctx.createOscillator(), gain=ctx.createGain();
+        drum.frequency.setValueAtTime(pitch*1.65,at);
+        drum.frequency.exponentialRampToValueAtTime(pitch,at+.07);
+        gain.gain.setValueAtTime(.14,at);
+        gain.gain.exponentialRampToValueAtTime(.001,at+.21);
+        drum.connect(gain);gain.connect(ctx.destination);drum.start(at);drum.stop(at+.22);
+      });
+      return;
+    }
+    const notes={writeBongo:[392,523,659],voteBongo:[784,1047],
       revealBongo:room.g.reason==='sweep'?[523,659,784,1047,1319]:[659,784,1047],
       boardBongo:[392,494,587,784],finished:[523,659,784,1047,1319,1568]};
     notes[phase]?.forEach((v,i)=>sound(v,.32,i*.09));
@@ -82,7 +95,7 @@ function confirmAction(title,text,label,action,cls='primary'){
 }
 function hero(){
   if(draft.game==='bongo')return `<div class="bongoHero">
-    <div class="badge">${icon('buzz')} Дуэли шуток · 3–8 игроков</div>
+    <div class="badge">${icon('buzz')} 3–8 игроков · 18+</div>
     <h1>Бонго<span>хлыст</span></h1>
     <p>Один вопрос, две шутки. Чья смешнее, решают друзья.</p>
     <img class="star" src="/bongo.svg" alt="">
@@ -125,6 +138,11 @@ function home(){
       ${last && !create && (!invite||invite===last.code)?btn('return','Вернуться как '+esc(last.name)+' · '+last.code,'plain return'):''}
     </section>`;
 }
+function syncClock(g){
+  // Only warn about the last three seconds when somebody needs to act.
+  const quiet=g?.mode==='bongo' && !['writeBongo','voteBongo'].includes(g.phase);
+  clock(g,quiet?()=>{}:sound);
+}
 function redraw(previous){
   $('#exit').hidden=false;
   const before=previous?.g?.phase, after=room.g?.phase;
@@ -137,7 +155,7 @@ function redraw(previous){
     const offline=!room.people.find(p=>p.id===room.host).online;
     if(offline && !msg)root.insertAdjacentHTML('afterbegin','<p class="message" aria-live="polite">Ведущий не в сети. '+(room.g.paused?'Ждём возвращения…':'Таймер продолжает идти.')+'</p>');
     if(!offline)msg?.remove();
-    clock(room.g,sound);
+    syncClock(room.g);
     return;
   }
   if(!changed && room.g?.mode==='dare'){
@@ -186,9 +204,15 @@ function redraw(previous){
   const first=$('#first')?.value;
   root.className='inside';
   root.innerHTML=renderRoom(room,first);
-  clock(room.g,sound);
+  syncClock(room.g);
   if(room.g?.mode==='bongo'){
-    if(changed)root.querySelector('.bongoStage,.bongoBoard')?.classList.add('pop');
+    // A presence update or a vote must never restart the reveal.
+    const task=$('#bongoReply')?.dataset.task;
+    const nextTask=task && !changed && previous?.g?.tasks?.find(t=>!t.lines)?.id!==task;
+    if(!room.g.paused && (nextTask || (changed && (!room.g.clockMs || room.g.clockMs-room.g.remainingMs<850)))){
+      root.querySelector('.bongoGame')?.classList.add('entering');
+    }
+    if(!changed && nextTask)window.scrollTo(0,0);
     const pending=read('bongoDraft',sessionStorage);
     if(pending && pending.key===$('#bongoReply')?.dataset.task){
       bongoFields().forEach((el,i)=>el.value=pending.lines[i]||'');
