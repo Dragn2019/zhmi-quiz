@@ -1106,3 +1106,219 @@ test('quiz: categories belong only to the quiz, persist after reconnect and stay
   h.send('mode',{mode:'quiz'});
   await all(s=>s.mode==='quiz' && s.quizPack==='science');
 });
+
+test('radio: six seats, no spectators and no silent removals when switching games', async t => {
+  const {peer, all, url} = await fixture(t);
+  assert.ok((await (await fetch(url + '/config')).json()).games.includes('radio'));
+  const h = await peer();
+  h.send('create', {name: 'Host', mode: 'quiz', limit: 6, pin: '1234'});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  const guests = await Promise.all(Array.from({length: 6}, () => peer()));
+  guests.forEach((p, i) => p.send('join', {name: 'Guest ' + i, code}));
+  await all(s => s.people.length === 7);
+  await h.denied('mode', {mode: 'radio'});
+  assert.equal(h.state.mode, 'quiz');
+  assert.equal(h.state.people.length, 7);
+  guests.pop().send('leave');
+  const group = [h, ...guests];
+  const everyone = predicate => Promise.all(group.map(p => p.wait(predicate)));
+  await everyone(s => s.people.length === 6);
+  h.send('mode', {mode: 'radio'});
+  await everyone(s => s.mode === 'radio' && s.limit === 5);
+  await h.denied('limit', {limit: 6});
+  const extra = await peer();
+  await extra.denied('join', {name: 'Extra', code});
+  h.send('start');
+  await everyone(s => s.g?.phase === 'signalRadio');
+  const ids = new Set(group.map(p => p.id));
+  for (const p of group) assert.deepEqual(new Set(p.game.players), ids);
+  await guests[0].denied('backLobby');
+  h.send('backLobby');
+  await everyone(s => !s.g);
+  h.send('mode', {mode: 'quiz'});
+  await everyone(s => s.mode === 'quiz');
+  h.send('start', {id: guests[1].id});
+  await everyone(s => s.g?.phase === 'board');
+  for (const p of group) {
+    assert.equal(p.state.code, code);
+    assert.deepEqual(new Set(p.state.people.map(x => x.id)), ids);
+    assert.ok(!('hand' in p.game || 'signals' in p.game));
+  }
+});
+
+test('radio: private cards and signals survive restart, swaps invalidate confirmations', async t => {
+  const {peer, all, restart} = await fixture(t);
+  const phase = name => all(s => s.g?.phase === name);
+  const h = await peer();
+  h.send('create', {name: 'Host', mode: 'radio', limit: 2, pin: '1234'});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  await h.denied('start');
+  const a = await peer(), b = await peer();
+  await a.denied('join', {name: 'A', code, spectator: true});
+  a.send('join', {name: 'A', code});
+  b.send('join', {name: 'B', code});
+  await all(s => s.people.length === 3);
+  const group = [h, a, b];
+  const ids = group.map(p => p.id);
+  await a.denied('start');
+  const {token} = b.state;
+  b.socket.terminate();
+  await h.wait(s => s.people.some(p => p.id === b.id && !p.online));
+  await h.denied('start');
+  b.state = null;
+  await b.connect();
+  b.send('resume', {code, token});
+  await all(s => s.people.every(p => p.online));
+  assert.equal(b.id, ids[2]);
+  h.send('start');
+  await phase('signalRadio');
+  const hands = Object.fromEntries(group.map(p => [p.id, p.game.hand]));
+  const flop = h.game.community;
+  const checkPrivate = size => {
+    const community = h.game.community;
+    assert.equal(community.length, size);
+    assert.deepEqual(community.slice(0, 3), flop);
+    assert.equal(new Set([...community, ...Object.values(hands).flat()]).size, size + 6);
+    for (const p of group) {
+      assert.deepEqual(p.game.community, community);
+      assert.deepEqual(p.game.hand, hands[p.id]);
+      assert.equal(p.game.hand.length, 2);
+      assert.ok(p.game.label);
+      assert.equal(new Set(p.game.best).size, 5);
+      assert.equal(p.game.result, null);
+      // Scan the entire wire message, including the host's, for hidden cards.
+      const payload = JSON.stringify(p.state);
+      const cards = [...payload.matchAll(/"([2-9TJQKA][cdhs])"/g)].map(m => m[1]);
+      assert.deepEqual(new Set(cards), new Set([...community, ...p.game.hand]));
+      assert.ok(!('deck' in p.game || 'hands' in p.game || 'upcoming' in p.game));
+    }
+  };
+  checkPrivate(3);
+  const signalStep = h.state.step;
+  await a.denied('shiftRadio', {value: 1});
+  await h.denied('nextRadio');
+  await b.denied('signalRadio', {value: 3});
+  h.send('signalRadio', {value: 0});
+  a.send('signalRadio', {value: 2});
+  await all(s => s.g.ready.length === 2);
+  for (const p of group) {
+    assert.equal(p.state.step, signalStep);
+    assert.deepEqual(p.game.signals, p === b ? {} : {[p.id]: p === h ? 0 : 2});
+  }
+  b.send('signalRadio', {value: 1});
+  await phase('shiftRadio');
+  const shiftStep = h.state.step;
+  assert.ok(shiftStep > signalStep);
+  const signals = {[h.id]: 0, [a.id]: 2, [b.id]: 1};
+  await b.denied('shiftRadio', {value: 1, step: signalStep});
+  await h.denied('shiftRadio', {value: 2});
+  b.send('shiftRadio', {value: -1});
+  await all(s => s.g.ready.includes(b.id));
+  const turn = h.game.community;
+  await restart();
+  await all(s => s.people.every(p => p.online));
+  checkPrivate(4);
+  for (const p of group) {
+    assert.equal(p.state.step, shiftStep);
+    assert.deepEqual(p.game.community, turn);
+    assert.deepEqual(p.game.signals, signals);
+    assert.deepEqual(p.game.shifts, p === b ? {[b.id]: -1} : {});
+    assert.deepEqual(p.game.ready, [b.id]);
+  }
+  h.send('shiftRadio', {value: 0});
+  a.send('shiftRadio', {value: 1});
+  await phase('tuneRadio');
+  checkPrivate(5);
+  const tuneStep = h.state.step;
+  const order = h.game.order;
+  assert.deepEqual(new Set(order), new Set(ids));
+  for (const p of group) {
+    assert.deepEqual(p.game.shifts, {[h.id]: 0, [a.id]: 1, [b.id]: -1});
+    assert.deepEqual(p.game.order, order);
+  }
+  await b.denied('swapRadio', {id: b.id});
+  await a.denied('readyRadio', {ready: 'true'});
+  a.send('readyRadio', {ready: true});
+  h.send('readyRadio', {ready: true});
+  await all(s => s.g.ready.length === 2);
+  assert.ok(group.every(p => p.state.step === tuneStep));
+  h.send('readyRadio', {ready: false});
+  await all(s => s.g.ready.length === 1 && s.g.ready[0] === a.id);
+  b.send('swapRadio', {id: h.id});
+  await all(s => s.step > tuneStep && !s.g.ready.length);
+  const swapped = order.map(id => id === b.id ? h.id : id === h.id ? b.id : id);
+  for (const p of group) assert.deepEqual(p.game.order, swapped);
+  await a.denied('readyRadio', {ready: true, step: tuneStep});
+  await h.denied('swapRadio', {id: a.id, step: tuneStep});
+  checkPrivate(5);
+  for (const p of group) p.send('readyRadio', {ready: true});
+  await phase('resultRadio');
+  const {result} = h.game;
+  assert.equal(typeof result.success, 'boolean');
+  assert.equal(typeof result.saved, 'boolean');
+  assert.deepEqual(new Set(result.correct), new Set(ids));
+  for (const p of group) {
+    assert.deepEqual(p.game.result, result);
+    assert.deepEqual(result.hands[p.id].hand, hands[p.id]);
+    assert.ok(result.hands[p.id].label);
+    assert.equal(result.hands[p.id].best.length, 5);
+  }
+  await b.denied('nextRadio');
+  h.send('nextRadio');
+  await phase('signalRadio');
+  assert.ok(group.every(p => p.game.number === 2 && !p.game.result && !p.game.ready.length));
+});
+
+test('radio: a two-person team plays to three wins or losses and reuses the room', async t => {
+  const {peer, all} = await fixture(t);
+  const h = await peer();
+  h.send('create', {name: 'Host', mode: 'radio', limit: 1, pin: '1234'});
+  await h.wait(s => !!s.code);
+  const {code} = h.state;
+  const a = await peer();
+  a.send('join', {name: 'A', code});
+  await all(s => s.people.length === 2);
+  h.send('start');
+  await all(s => s.g?.phase === 'signalRadio');
+  for (let n = 1; n <= 5 && h.game.phase !== 'finished'; n++) {
+    assert.equal(h.game.number, n);
+    const {wins, losses, shield} = h.game;
+    for (const [type, fields, phase] of [
+      ['signalRadio', {value: 1}, 'shiftRadio'],
+      ['shiftRadio', {value: 0}, 'tuneRadio'],
+      ['readyRadio', {ready: true}, 'resultRadio']
+    ]) {
+      const step = h.state.step;
+      for (const p of [h, a]) p.send(type, {...fields, step});
+      await all(s => s.g.phase === phase || (type === 'readyRadio' && s.g.phase === 'finished'));
+    }
+    assert.equal(h.game.wins, a.game.wins);
+    assert.equal(h.game.losses, a.game.losses);
+    assert.deepEqual(h.game.result, a.game.result);
+    assert.equal(h.game.wins, wins + Number(h.game.result.success));
+    assert.equal(h.game.losses, losses + Number(!h.game.result.success));
+    assert.equal(h.game.shield, shield && !h.game.result.saved);
+    assert.equal(h.game.phase === 'finished', Math.max(h.game.wins, h.game.losses) === 3);
+    if (h.game.phase === 'resultRadio') {
+      h.send('nextRadio');
+      await all(s => ['signalRadio', 'finished'].includes(s.g.phase));
+    }
+  }
+  assert.equal(h.game.phase, 'finished');
+  assert.equal(Math.max(h.game.wins, h.game.losses), 3);
+  await a.denied('restart');
+  h.send('restart');
+  await all(s => !s.g && s.mode === 'radio' && s.code === code);
+  h.send('start');
+  await all(s => s.g?.phase === 'signalRadio');
+  for (const p of [h, a]) {
+    assert.equal(p.game.number, 1);
+    assert.equal(p.game.shield, true);
+    assert.equal(p.game.wins + p.game.losses, 0);
+    assert.deepEqual(p.game.signals, {});
+    assert.deepEqual(p.game.shifts, {});
+    assert.equal(p.game.result, null);
+  }
+});

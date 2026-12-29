@@ -1,10 +1,4 @@
 /* The fifth game keeps the same room, fonts and controls as the other four. */
-.inside .gamePicker{grid-template-columns:repeat(5,minmax(0,1fr))}
-.compact .gameChoice:last-child,#dialog .ruleTabs button:last-child{grid-column:1/-1}
-.compact .gameChoice:last-child{gap:10px}
-.compact .gameChoice:last-child small{display:inline;margin:0 0 0 10px;font-size:12px}
-.compact .gameChoice:last-child strong{display:inline}
-.compact .gameChoice:last-child i{display:grid}
 .empty img[src="/bongo.svg"]{width:112px}
 .bongoHero h1{font-size:clamp(35px,4.18vw,60px);letter-spacing:-.05em}
 .bongoHero p{max-width:23em;font-size:clamp(17px,1.56vw,22px);margin-top:14px;font-weight:750}
@@ -257,18 +251,12 @@
 
 @media(max-width:1050px){
   .inside .gameChoice strong{font:800 15px/1.2 Manrope}
-  .inside .gamePicker{gap:11px}
-  .compact .gameChoice:last-child small{display:none}
 }
 @media(max-width:800px){
   .inside .gamePicker{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .inside .gameChoice:last-child{grid-column:1/-1;justify-content:start;padding-left:14px;gap:14px}
-  .inside .gameChoice:last-child img{width:58px}
-  .inside .gameChoice:last-child small{display:block;margin-top:3px}
   .bongoHero h1{font-size:min(6.6vw,36px)}
   .bongoHero p{font-size:14px;width:62%;margin-top:8px}
   .intro .bongoHero .star{width:33%;right:-1%;bottom:3%;margin:0}
-  .compact .gameChoice:last-child small{display:inline;font-size:11px}
   .bongoStage,.bongoBoard{padding:18px}
   .bongoGame .whoClock{width:66px}
   .bongoGame .whoClock b{font-size:19px}
@@ -295,7 +283,6 @@
   .bongoTools{gap:8px}
 }
 @media(max-width:420px){
-  .compact .gameChoice:last-child small{display:none}
   .quizPack{font-size:14px}
   .bongoSlots{gap:10px}
   .bongoSlots select{padding-inline:7px;font-size:15px}
@@ -317,7 +304,7 @@
   .bongoSlots label{font-size:13px}
   .inside .gameChoice strong{font-size:12px}
 }
-/* Leave the create action in reach even with a password and all five games. */
+/* Leave the create action in reach even with a password and all six games. */
 @media(min-width:801px){
   .home:has(.creating){padding:6px 0 30px}
   .entry.creating{padding-block:20px}

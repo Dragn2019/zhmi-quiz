@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 400" fill="none" stroke="#211d29" stroke-linecap="round" stroke-linejoin="round" stroke-width="9">
+  <defs>
+    <path id="glint" d="M0-24Q4-4 22 0Q4 4 0 24Q-4 4-22 0Q-4-4 0-24Z"/>
+    <g id="card">
+      <rect x="-64" y="-55" width="128" height="174" rx="17" fill="#211d29"/>
+      <rect x="-64" y="-61" width="128" height="174" rx="17" fill="#fffef9"/>
+      <path d="M-59 8Q-21 56 59 12V91H-59Z" fill="#ded3ff" stroke="none"/>
+    </g>
+    <g id="knob">
+      <circle cy="5" r="29" fill="#211d29"/>
+      <circle r="29" fill="currentColor"/>
+      <path d="M-17-10Q-13-17-7-18" stroke="#fffdf3" stroke-width="6"/>
+      <path d="M3-4L15-24" stroke-width="8"/>
+    </g>
+    <g id="holes" fill="#211d29" stroke="none">
+      <circle cy="-11" r="3.7"/>
+      <circle cy="3" r="3.7"/>
+      <circle cx="12" cy="-19" r="3.7"/>
+      <circle cx="12" cy="-5" r="3.7"/>
+      <circle cx="12" cy="9" r="3.7"/>
+    </g>
+  </defs>
+
+  <g stroke-width="7">
+    <path d="M35 105L11 156L34 151L25 190L78 129L53 134L67 97Z" fill="#ffda3c"/>
+    <path d="M139 26L153 86L172 69L181 108L197 43L175 53L176 14Z" fill="#ffda3c"/>
+    <use href="#glint" transform="translate(46 325) rotate(-9)" fill="#ff85ad"/>
+    <use href="#glint" transform="translate(503 299) rotate(8) scale(1.1)" fill="#ffda3c"/>
+    <use href="#glint" transform="translate(507 75) scale(.8)" fill="#a16bff"/>
+    <path d="M19 240l19-9 10 18-21 9ZM393 377l20-11 7 11-20 11Z" fill="#ac79ff"/>
+    <path d="M230 378l22 10m223-35 13 9" stroke="#ff5979" stroke-width="11"/>
+    <path d="M477 179l24-26m-14 54 41-13" stroke-width="10"/>
+  </g>
+
+  <!-- Cards tucked behind the carry handle -->
+  <g transform="translate(278 79) rotate(-12)">
+    <use href="#card"/>
+    <path d="M0 29C-14 17-43 7-43-13C-43-39-15-47 0-27C15-47 43-39 43-13C43 7 14 17 0 29Z" fill="#ff405a" stroke="none" transform="translate(0 -5)"/>
+  </g>
+  <g transform="translate(406 85) rotate(16)">
+    <use href="#card"/>
+    <path d="M0-44C-10-33-42-10-42 9C-42 29-19 35-6 20Q-6 31-17 40H17Q6 31 6 20C19 35 42 29 42 9C42-10 10-33 0-44Z" fill="#211d29" stroke="none" transform="translate(0 -7)"/>
+  </g>
+
+  <!-- Telescoping aerial -->
+  <path d="M141 192L68 45" stroke-width="22"/>
+  <path d="M141 192L68 45" stroke="#fffdf7" stroke-width="7"/>
+  <path d="M117 147L98 108" stroke-width="29"/>
+  <path d="M116 145L100 112" stroke="#b48cff" stroke-width="13"/>
+  <circle cx="65" cy="38" r="21" fill="#ff85ad"/>
+  <path d="M55 34l4-5" stroke="white" stroke-width="6"/>
+
+  <g transform="rotate(-5 270 255)">
+    <path d="M154 164V143Q154 111 189 111H321Q357 111 357 143V165H332V145Q332 135 320 135H190Q179 135 179 145V164Z" fill="#ff83ab"/>
+    <path d="M171 130Q175 120 197 120H228" stroke="#ffe0ec" stroke-width="6"/>
+    <rect x="377" y="139" width="47" height="29" rx="9" fill="#ffda3c"/>
+    <path d="M114 338H167V362Q167 367 160 367H124Q114 367 114 358ZM373 338H425V358Q425 367 416 367H381Q373 367 373 358Z" fill="#211d29"/>
+    <rect x="80" y="168" width="380" height="191" rx="39" fill="#211d29"/>
+    <rect x="80" y="157" width="380" height="192" rx="39" fill="#57e5c4"/>
+    <path d="M85 286Q105 331 157 331H392Q448 331 455 268V310Q455 344 420 344H119Q85 344 85 310Z" stroke="none" fill="#1cb7a3"/>
+    <path d="M96 215V196Q96 173 121 173H154M175 173h4" stroke="#d3fff2" stroke-width="10"/>
+
+    <!-- Speaker -->
+    <g transform="translate(193 252)">
+      <circle cy="6" r="79" fill="#211d29"/>
+      <circle r="79" fill="#ffbb38"/>
+      <circle cy="-3" r="69" fill="#fff4cc" stroke="none"/>
+      <use href="#holes" x="-60"/>
+      <use href="#holes" transform="scale(-1 1) translate(-60 0)"/>
+      <path d="M-34-33Q-29-40-18-39M15-38Q23-43 31-39" stroke-width="6"/>
+      <path d="M-11-8C-11-34-35-32-35-7S-11 18-11-1L-21-5Z" fill="#211d29" stroke="none"/>
+      <path d="M11-3Q21-24 34-7" stroke-width="10"/>
+      <path d="M-47 17h10m73-2h10" stroke="#ff7c91" stroke-width="12"/>
+      <path d="M-29 17Q-1 24 30 13C28 54-17 62-29 17Z" stroke-width="6" fill="#211d29"/>
+      <path d="M-23 21Q1 27 25 18L22 26Q3 33-19 28Z" fill="white" stroke="none"/>
+      <path d="M-10 40Q0 31 13 38Q4 48-10 40Z" fill="#ff6480" stroke="none"/>
+    </g>
+
+    <!-- Radio dial and controls -->
+    <rect x="294" y="187" width="138" height="51" rx="13" fill="#fffdf3"/>
+    <path d="M308 225H418" stroke="#ffbd36" stroke-width="10"/>
+    <path d="M310 189v17m16-17v10m16-10v17m16-17v10m16-10v17m16-17v10m16-10v17" stroke-width="6"/>
+    <path d="M369 229L379 199L388 229Z" fill="#ff4564" stroke="#ff4564" stroke-width="4"/>
+    <use href="#knob" transform="translate(325 287)" color="#ffda3c"/>
+    <use href="#knob" transform="translate(403 287)" color="#ff85ad"/>
+  </g>
+</svg>

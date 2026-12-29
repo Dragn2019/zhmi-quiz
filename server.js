@@ -1,3 +1,4 @@
+import { startRadio, actRadio, viewRadio } from './radio.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import { join, extname } from 'node:path';
@@ -56,7 +57,8 @@ function loadDares(){
   throw new Error('DARE_PACK must contain two sets of 60 unique challenges');
 }
 const challenges=loadDares();
-const games=['quiz','bluff','who','dare','bongo'];
+const games=['quiz','bluff','who','dare','bongo','radio'];
+const maxGuests=mode=>mode==='radio'?5:mode==='bongo'?7:12;
 const playersIn=r=>r.people.filter(p=>!p.spectator).length;
 function configureSeats(r){
   // Guest capacity in the other games includes everyone. Keep the whole
@@ -67,10 +69,12 @@ function configureSeats(r){
     guests.forEach((p,i)=>p.spectator=i>=r.limit);
   }else{
     for(const p of r.people)delete p.spectator;
-    r.limit=Math.max(r.limit,r.people.length-1);
+    const max=maxGuests(r.mode);
+    check(r.people.length<=max+1,'В «Радиобанде» могут играть до 6 человек вместе с ведущим.');
+    r.limit=Math.min(max,Math.max(r.limit,r.people.length-1));
   }
 }
-const views={quiz:view,bluff:viewBluff,who:viewWho,dare:viewDare,bongo:viewBongo};
+const views={quiz:view,bluff:viewBluff,who:viewWho,dare:viewDare,bongo:viewBongo,radio:viewRadio};
 const timed={
   bongo:{tick:tickBongo,act:actBongo,parallel:['answerBongo','pickBongo']},
   dare:{tick:tickDare,act:actDare,parallel:['raiseDare','passDare','countDare']},
@@ -81,7 +85,7 @@ function updatePresence(r){
   if(r.g?.mode==='who')return presenceWho(r);
   return false;
 }
-const minGuests=mode=>mode==='quiz'?1:2;
+const minGuests=mode=>mode==='quiz'||mode==='radio'?1:2;
 
 const { PORT=3000, HOST_PIN='', DATA_DIR='data', PUBLIC_ORIGIN='' }=process.env;
 if(process.env.NODE_ENV==='production'&&!HOST_PIN){
@@ -294,7 +298,8 @@ function apply(ws,m){
         r.dareSpicy=m.spicy;
         break;
       case 'start':
-        if(r.mode==='bongo')startBongo(r);
+        if(r.mode==='radio')startRadio(r);
+        else if(r.mode==='bongo')startBongo(r);
         else if(r.mode==='dare')startDare(r,r.dareSpicy?challenges.spicy:challenges.classic);
         else if(r.mode==='who')startWho(r,r.spicy?spicyQuestions:whoQuestions);
         else if(r.mode==='bluff')startBluff(r,r.count,prompts);
@@ -302,7 +307,7 @@ function apply(ws,m){
         break;
       case 'transfer':check(target?.online && !target.spectator);r.host=m.id;break;
       case 'kick':check(target);r.people=r.people.filter(x=>x!==target);break;
-      case 'limit':check(Number.isInteger(m.limit)&&m.limit>=minGuests(r.mode)&&m.limit<=(r.mode==='bongo'?7:12)&&m.limit>=playersIn(r)-1,'Проверьте количество мест');r.limit=m.limit;break;
+      case 'limit':check(Number.isInteger(m.limit)&&m.limit>=minGuests(r.mode)&&m.limit<=maxGuests(r.mode)&&m.limit>=playersIn(r)-1,'Проверьте количество мест');r.limit=m.limit;break;
       default:check(false);
     }
     r.step++;
@@ -317,6 +322,12 @@ function apply(ws,m){
       game.act(r,id,m,now);
       if(r.g.phase!==phase || !game.parallel.includes(m.type))r.step++;
     }
+  } else if(r.mode==='radio'){
+    const phase=r.g.phase;
+    actRadio(r,id,m);
+    // Signals and confirmations run in parallel. A swap invalidates every
+    // confirmation in flight against the old order.
+    if(r.g.phase!==phase || m.type==='swapRadio')r.step++;
   } else if(r.mode==='bluff'){
     actBluff(r,id,m);
     if(!['line','guess'].includes(m.type))r.step++;

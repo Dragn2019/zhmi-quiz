@@ -1,0 +1,211 @@
+/* Six games share one picker. The small form and phone keep their two columns. */
+@media(min-width:801px){
+  .inside .gamePicker{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+  .inside .gamePicker .gameChoice{flex-direction:row;justify-content:flex-start;min-height:92px;text-align:left;gap:12px;padding:12px 23px 12px 11px}
+  .inside .gamePicker .gameChoice img{width:26%;height:62px}
+  .inside .gamePicker .gameChoice strong{font:800 clamp(15px,1.35vw,19px)/1.16 Manrope}
+  .inside .gamePicker .gameChoice small{font-size:12px;margin-top:3px;line-height:1.2}
+  .inside .gamePicker .gameChoice i{top:7px;right:6px;width:16px;height:16px}
+  .inside .gamePicker .gameChoice i svg{width:12px}
+}
+.radioHero h1{font-size:clamp(34px,4.2vw,59px);letter-spacing:-.05em}
+.radioHero p{max-width:23em;font-size:clamp(17px,1.56vw,22px);margin-top:14px;font-weight:750}
+.radioHero .star{width:90%;margin-top:25px}
+.radioLobby{margin-top:16px}
+.radioLobby select{margin-top:8px}
+.radioLobby .note{margin-top:12px}
+.radioGuideList{padding-left:23px}
+.radioGuideList li{margin:7px 0}
+.radioGuideList li::marker{font-weight:800;color:#6b37d6}
+.inside:has(.radioGame){margin-top:6px}
+.radioGame{max-width:1080px;margin:auto;--mint:#66e8c9;--green:#00695c}
+.radioGame .gameTop{margin-bottom:13px}
+.radioGame .gameTop h2{display:flex;align-items:center;font-size:clamp(20px,2.1vw,30px)}
+.radioGame .gameTop h2 span{color:var(--purple)}
+.radioGame .gameTop h2 img{width:62px;margin-right:10px}
+.radioMeter,.radioMeter>span,.radioBadge,.radioTableHead,.radioOutcome{display:flex;align-items:center}
+.radioMeter{gap:20px;flex-wrap:wrap;font-weight:800;margin-bottom:20px;font-size:16px}
+.radioMeter>span{gap:6px}
+.radioMeter>span:first-child svg{fill:var(--yellow)}
+.radioMeter>span:nth-child(2) svg{color:#c43154}
+.radioMeter .radioShield{margin-left:auto;color:var(--green);font-size:15px}
+.radioMeter .spent{color:var(--sub)}
+.radioLayout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(352px,1fr);align-items:start;gap:24px}
+.radioLayout .card{padding:24px}
+.radioLeft{display:grid;min-width:0;gap:20px}
+.radioGame .radioTable{
+  background-color:#07655c;
+  background-image:radial-gradient(#9fffd92b 1px, transparent 1.4px);
+  background-size:15px 15px;
+  color:#fff;box-shadow:inset 0 0 0 5px #074d47,inset 0 0 0 7px #65d8b67a,6px 7px var(--ink);
+  padding:22px clamp(19px,2.55vw,34px) 25px
+}
+.radioTableHead{justify-content:space-between;gap:8px}
+.radioGuide{background:#ffefb0;color:var(--ink);font-size:14px;min-height:39px;padding:6px 10px;gap:5px;border-radius:12px}
+.radioGuide svg{width:17px}
+.radioCommunity{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,.75vw,12px);margin:18px auto 23px}
+.radioCard{
+  display:flex;flex-direction:column;justify-content:space-between;min-width:0;
+  background:#fffef9;color:var(--ink);border:2px solid var(--ink);
+  box-shadow:1px 3px var(--ink);border-radius:11px;aspect-ratio: .738;width:100%;
+  padding:7% 9% 13%;line-height:1;position:relative
+}
+.radioCard.redSuit{color:#d61c46}
+.radioCard b{font:900 clamp(20px,2.2vw,30px)/1 var(--title);letter-spacing:-.06em}
+.radioCard svg{width:67%;align-self:center;display:block}
+.radioCard.unused{background:#c9e6db;box-shadow:0 2px var(--ink)}
+.faceDown{
+  align-items:center;justify-content:center;padding:0;
+  background:repeating-linear-gradient(45deg,#562ba6 0 6px,#6e3bc9 6px 12px);color:var(--yellow);
+  box-shadow:inset 0 0 0 4px #f4eaff,1px 3px var(--ink)
+}
+.radioBars{height:20px;display:inline-flex!important;align-items:flex-end;justify-content:center;gap:3px;flex:none}
+.radioBars i{display:block;height:35%;width:5px;background:currentColor;opacity:.22;border-radius:3px}
+.radioBars i:nth-child(2){height:67%}
+.radioBars i:last-child{height:100%}
+.radioBars .lit{opacity:1}
+.radioPersonal{display:flex;gap:clamp(18px,2.6vw,32px);align-items:center;border-top:2px dashed #91e2c570;padding-top:20px}
+.radioPersonal>div:last-child{min-width:0}
+.radioPocket{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:37.5%;flex:none;padding:0 2% 2%}
+.radioPocket .radioCard:first-child{rotate:-7deg}
+.radioPocket .radioCard:last-child{rotate:7deg}
+.radioPersonal p{color:#c0f7e9;font-size:14px;font-weight:800;margin:0 0 4px}
+.radioPersonal h3{font-size:clamp(16px,1.5vw,21px);line-height:1.26}
+.radioBest{display:block;font-size:13px;margin:12px 0 5px;color:#c0f7e9}
+.radioTiny{display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
+.radioTiny .radioCard{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:1px;padding:3px;width:35px;height:26px;border-radius:6px;border:1px solid var(--ink);box-shadow:none}
+.radioTiny .radioCard b{font:800 14px/1 Manrope;letter-spacing:-.04em}
+.radioTiny .radioCard svg{width:12px}
+.radioSend .note,.radioCrew .note{margin-top:7px;line-height:1.4}
+.radioOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:17px}
+.radioOption{padding:11px;min-height:61px;gap:9px;box-shadow:2px 3px var(--ink);font-size:16px;background:#efe9ff}
+.radioOption:nth-child(2){background:#b4f7e5}
+.radioOption:nth-child(3){background:#ffcedf}
+.radioOption[aria-pressed=true],.radioOption[aria-pressed=true]:hover{background:var(--purple);color:white;box-shadow:1px 1px var(--ink);transform:translate(1px,2px)}
+.radioOption strong{font-size:22px;line-height:1}
+.radioFeedback,.radioFinalTip{margin-top:14px;color:var(--sub);font-size:14px;font-weight:700}
+.radioFinalTip{font-size:16px;margin:0 4px}
+.radioCrewList{display:grid;gap:9px;margin:17px 0 0}
+.radioCrew .tag{font-size:13px}
+.radioCrewRow,.radioResultRow{display:flex;align-items:center;justify-content:start;padding:9px 10px;min-height:56px;gap:9px;border-radius:13px;background:#f4f1fb;text-align:left;font-weight:800}
+.radioCrewRow .avatar,.radioResultRow .avatar{width:35px}
+.radioCrewRow.own{background:#fff3b1}
+.radioName{flex:1;min-width:0;line-height:1.25;font-weight:800;overflow-wrap:anywhere}
+.radioName small{font-weight:700;color:#60596a;font-size:13px}
+.radioStatus{display:grid;place-items:center;background:white;width:27px;height:27px;border-radius:50%;font-weight:800;font-size:16px;flex-shrink:0}
+.radioStatus.done{background:var(--mint)}
+.radioStatus svg{width:17px}
+.radioBadge{gap:5px;font-size:12px;line-height:1.1}
+.radioBadge .radioBars{height:15px;gap:2px;color:var(--green)}
+.radioBadge .radioBars i{width:4px}
+.radioBadge b{font-size:20px}
+.radioSlot{font:800 15px var(--title);display:block;text-align:center;min-width:14px}
+.radioCrew button.radioCrewRow{background:white;border:2px solid var(--ink);box-shadow:1px 2px var(--ink);width:100%}
+.radioCrew button.radioCrewRow .radioStatus:not(.done){background:var(--lav)}
+.radioCrew .large{margin-top:18px;padding:12px 8px;min-height:54px;font-size:16px}
+.radioOutcome{gap:10px;background:#ffd4e0;padding:16px;border:var(--line);border-radius:16px}
+.radioOutcome.won{background:#aef7dc}
+.radioOutcome h2{font-size:clamp(18px,1.6vw,23px)}
+.radioOutcome>svg{width:32px;height:32px;fill:var(--yellow);flex:none}
+.radioResults h3{margin-top:20px;font-size:16px}
+.radioResults .radioCrewList{margin-top:12px}
+.radioResultRow .radioName small{display:block}
+.radioBreakdown summary{list-style:none;cursor:pointer}
+.radioBreakdown summary::-webkit-details-marker{display:none}
+.radioExpand{display:flex;align-items:center}
+.radioExpand svg{width:15px;height:15px}
+.radioBreakdown[open] .radioExpand{transform:rotate(45deg)}
+.radioFive{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:10px 0 4px;font-size:13px;font-weight:800}
+.radioResultRow.misplaced{background:#ffe3eb}
+.radioResultRow .radioTiny .radioCard{border-width:1.6px}
+@media (hover:hover){
+  .radioCrew button.radioCrewRow:hover{background:#e8dfff;transform:translateY(-2px)}
+  .radioOption:hover{box-shadow:2px 5px var(--ink);transform:translateY(-2px)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .dealing.signalRadio :is(.radioCommunity,.radioPocket) .radioCard:not(.faceDown),
+  .dealing.shiftRadio .radioCommunity .radioCard:nth-child(4),
+  .dealing.tuneRadio .radioCommunity .radioCard:nth-child(5){
+    animation:radioDeal .38s calc(var(--deal)*.035s) cubic-bezier(.15,.83,.3,1.22) backwards
+  }
+  .dealing .radioResultRow{animation:appear .38s ease-out}
+  @keyframes radioDeal{from{transform:translateY(-12px) perspective(380px) rotateY(85deg);opacity:0}to{transform:none;opacity:1}}
+}
+@media(max-width:1050px){
+  .radioLayout{gap:18px;grid-template-columns:minmax(0,1.25fr) minmax(315px,1fr)}
+  .radioLayout .card{padding:18px}
+  .radioOptions{gap:8px}
+  .radioOption{font-size:14px;gap:5px;padding:9px 5px}
+  .radioCrewRow,.radioResultRow{gap:6px;padding:7px}
+  .radioBadge>span:not(.radioBars){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .radioCrew .large{font-size:14px}
+}
+@media(max-width:800px){
+  .radioHero h1{font-size:min(6.7vw,37px)}
+  .radioHero p{font-size:14px;width:64%;margin-top:8px}
+  .intro .radioHero .star{width:34%;right:-1%;bottom:3%;margin:0}
+  .radioGame{max-width:565px}
+  .radioLayout{display:flex;flex-direction:column;align-items:stretch}
+  .radioLeft{gap:17px}
+  .radioGame .gameTop .row{gap:6px}
+  .radioGame .gameTop h2 img{width:43px;margin-right:6px}
+  .radioMeter{font-size:14px;gap:6px 13px;margin-bottom:13px}
+  .radioMeter .radioShield{font-size:13px}
+  .radioMeter>span{gap:4px}
+  .radioMeter svg{width:17px}
+  .radioMeter .radioBars{height:14px;gap:2px}
+  .radioMeter .radioBars i{width:4px}
+  .radioCard b{font-size:clamp(18px,5vw,26px)}
+  .radioCommunity{margin:12px auto 18px}
+  .radioPersonal{padding-top:13px;gap:18px}
+  .radioPersonal p{font-size:12px;margin-bottom:2px}
+  .radioBest{margin-top:5px;margin-bottom:3px;font-size:12px}
+  .radioFeedback,.radioFinalTip{font-size:13px;margin-top:10px}
+  .radioFinalTip{display:none}
+  .radioGame .radioSend h3,.radioGame .radioCrew h3,.radioTableHead h3{font-size:16px}
+  .radioGame .note{font-size:14px}
+  .radioCrewRow .avatar,.radioResultRow .avatar{width:32px}
+  .radioOption{min-height:54px;font-size:15px}
+  .radioGame .radioTable{box-shadow:inset 0 0 0 4px #074d47,inset 0 0 0 5px #65d8b67a,4px 5px var(--ink)}
+  .radioGuide{font-size:13px;min-height:37px}
+}
+@media(max-width:520px){
+  .radioGame .gameTop{margin-bottom:8px}
+  .radioGame .gameTop h2{font-size:17px}
+  .radioGame .gameTop h2 img{display:none}
+  .radioGame .gameTop .tag{font-size:11px;padding:6px}
+  .radioGame .gameTop .tool{font-size:12px;padding:6px 8px;min-height:36px}
+  .radioGame .gameTop .tool svg{display:none}
+  .radioGame .radioShield{margin-left:0;flex-basis:100%}
+  .radioGame .card{padding:15px}
+  .radioTableHead .radioGuide{padding:4px 6px;font-size:12px}
+  .radioTableHead .radioGuide svg{width:14px}
+  .radioPersonal{gap:12px}
+  .radioCard{border-radius:7px}
+  .faceDown{box-shadow:inset 0 0 0 2px #f4eaff,1px 3px var(--ink)}
+  .radioTiny{gap:2px}
+  .radioTiny .radioCard{width:30px;height:24px;padding:1px}
+  .radioTiny .radioCard b{font-size:12px}
+  .radioTiny .radioCard svg{width:10px}
+  .radioPersonal h3{font-size:15px}
+  .radioOption{flex-direction:column;gap:5px;font-size:13px;border-width:2px;padding:8px 3px}
+  .radioOption .radioBars{height:17px}
+  .radioCrewRow,.radioResultRow{font-size:14px}
+}
+@media(max-width:380px){
+  .radioGame .gameTop h2{font-size:15px}
+  .radioGame .gameTop .tag{font-size:10px;padding:5px 4px}
+  .radioGame .gameTop .tool{font-size:11px}
+  .radioGame .card{padding:12px}
+  .radioGame .radioTable{padding:13px}
+  .radioTableHead h3{font-size:14px}
+  .radioTableHead .radioGuide{font-size:11px;gap:2px}
+  .radioCard b{font-size:15px}
+  .radioGame .radioCommunity{gap:4px}
+  .radioTiny .radioCard{width:25px;height:22px}
+  .radioTiny .radioCard b{font-size:11px}
+  .radioTiny .radioCard svg{width:9px}
+  .radioCrewRow .avatar,.radioResultRow .avatar{width:26px}
+  .radioCrew .tag{font-size:12px}
+  .radioOption{font-size:12px}
+}

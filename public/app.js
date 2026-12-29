@@ -1,3 +1,4 @@
+import {radioRules,radioGuide,refreshRadio} from './radio-ui.js';
 import {icon,esc,button as btn,names,rules,disabled} from './ui.js';
 import {renderRoom,manage} from './room.js';
 import {gamePicker,bluffRules} from './bluff-ui.js';
@@ -11,8 +12,8 @@ function store(key,obj,scope=localStorage){try{scope.setItem(key,JSON.stringify(
 let room=null, ws, pin=true, muted=!!read('mute'), ctx, reconnect, wait=500, notifyTimer;
 const params=new URL(location.href).searchParams;
 let invite=params.get('room');
-const game=['quiz','bluff','who','dare','bongo'].includes(params.get('game'))?params.get('game'):null;
-const draft={name:read('name')||'',code:/^\d{6}$/.test(invite)?invite:'',avatar:read('avatar')||0,limit:game==='bongo'?7:8,mode:game&&!invite?'create':'join',game:game||'quiz'};
+const game=['quiz','bluff','who','dare','bongo','radio'].includes(params.get('game'))?params.get('game'):null;
+const draft={name:read('name')||'',code:/^\d{6}$/.test(invite)?invite:'',avatar:read('avatar')||0,limit:game==='radio'?5:game==='bongo'?7:8,mode:game&&!invite?'create':'join',game:game||'quiz'};
 let session=read('seat',sessionStorage);
 if((invite && session?.code!==invite) || (game && !invite))session=null;
 const remember=()=>read('last');
@@ -35,6 +36,12 @@ function sound(freq,duration=.12,delay=0){
   osc.connect(vol);vol.connect(ctx.destination);osc.start(now);osc.stop(now+duration);
 }
 function play(phase){
+  if(room.g?.mode==='radio'){
+    const notes=room.g.result?(room.g.result.success?[523,659,784,1047]:[494,392,330]):
+      ({signalRadio:[392,523],shiftRadio:[523,659],tuneRadio:[659,784,988]}[phase]||[]);
+    notes.forEach((v,i)=>sound(v,.22,i*.095));
+    return;
+  }
   if(room.g?.mode==='bongo'){
     // The two drums answer each other. Use the same audio switch as the rest of the site.
     const beats={promptBongo:[230,180],previewBongo:[255],secondBongo:[355]};
@@ -94,6 +101,12 @@ function confirmAction(title,text,label,action,cls='primary'){
   modal('<h2>'+title+'</h2><p>'+text+'</p><div class="row">'+btn('cancel','Отмена')+btn(action,label,cls)+'</div>','confirm');
 }
 function hero(){
+  if(draft.game==='radio')return `<div class="radioHero">
+    <div class="badge">${icon('user')} Одна команда · 2–6 игроков</div>
+    <h1>Радио<span>банда</span></h1>
+    <p>Угадайте, у кого карты сильнее. Общайтесь только сигналами.</p>
+    <img class="star" src="/radio.svg" alt="">
+  </div>`;
   if(draft.game==='bongo')return `<div class="bongoHero">
     <div class="badge">${icon('buzz')} 3–8 игроков · 18+</div>
     <h1>Бонго<span>хлыст</span></h1>
@@ -102,19 +115,23 @@ function hero(){
   </div>`;
   const art={quiz:'star',bluff:'bluff',who:'who',dare:'dare'}[draft.game];
   const title={quiz:'Своя<br><span>игра</span>',bluff:'Я такого<br>не <span>говорил!</span>',who:'Кто из нас,<br><span>блин?</span>',dare:'Ну что,<br><span>слабо?</span>'}[draft.game];
-  return `<div class="badge">${icon('cake')} ${art==='who'?'15 вопросов · 18+':art==='dare'?'Аукцион · 20 секунд':'5 игр для компании'}</div>
+  return `<div class="badge">${icon('cake')} ${art==='who'?'15 вопросов · 18+':art==='dare'?'Аукцион · 20 секунд':'6 игр для компании'}</div>
     <h1>${title}</h1>
     <img class="star${art==='star'?'':' talk'}" src="/${art}.svg" alt="">`;
 }
 function updateTitle(game){
-  document.title=game==='bongo'?'Бонгохлыст — Жми!':'Жми! — Пять игр для компании';
+  document.title=game==='radio'?'Радиобанда — Жми!':game==='bongo'?'Бонгохлыст — Жми!':'Жми! — Шесть игр для компании';
+}
+function seats(mode,value){
+  const max=mode==='radio'?5:mode==='bongo'?7:12;
+  return Math.max(['quiz','radio'].includes(mode)?1:2,choose(value,max));
 }
 function home(){
   const create=draft.mode==='create';
   $('#exit').hidden=true;
   const last=remember();
   root.className='home';
-  if(draft.game==='bongo')draft.limit=Math.min(7,draft.limit);
+  draft.limit=seats(draft.game,draft.limit);
   updateTitle(draft.game);
   root.innerHTML=`
     <section class="intro">${hero()}</section>
@@ -150,6 +167,7 @@ function redraw(previous){
     (['who','dare','bongo'].includes(room.g?.mode) && previous?.g?.number!==room.g.number);
   if(changed){if(after)play(after);window.scrollTo(0,0)}
   if(dialog.open && dialog.dataset.kind && (changed || previous?.step!==room.step || previous?.host!==room.host))dialog.close();
+  if(!changed && room.g?.mode==='radio' && refreshRadio(room,previous))return;
   if(!changed && room.g?.mode==='bongo' && refreshBongo(room,previous?.g)){
     const msg=root.querySelector(':scope > .message');
     const offline=!room.people.find(p=>p.id===room.host).online;
@@ -204,6 +222,7 @@ function redraw(previous){
   const first=$('#first')?.value;
   root.className='inside';
   root.innerHTML=renderRoom(room,first);
+  if(changed && room.g?.mode==='radio')root.querySelector('.radioGame').classList.add('dealing');
   syncClock(room.g);
   if(room.g?.mode==='bongo'){
     // A presence update or a vote must never restart the reveal.
@@ -382,14 +401,13 @@ document.addEventListener('click',e=>{
   if(dialog.open && dialog.contains(b))dialog.close();
   if(a==='rules'||a==='ruleTab'){
     const game=id||room?.mode||draft.game;
-    const tabs='<div class="ruleTabs">'+Object.entries({quiz:'Своя игра',bluff:'Блеф',who:'Кто из нас?',dare:'Слабо?',bongo:'Бонгохлыст'}).map(([k,name])=>btn('ruleTab:'+k,name,game===k?'accent':'')).join('')+'</div>';
-    return modal(tabs+({quiz:rules,bluff:bluffRules,who:whoRules,dare:dareRules,bongo:bongoRules}[game]||rules)+btn('cancel','Понятно','primary large'),'rules');
+    const tabs='<div class="ruleTabs">'+Object.entries({quiz:'Своя игра',bluff:'Блеф',who:'Кто из нас?',dare:'Слабо?',bongo:'Бонгохлыст',radio:'Радиобанда'}).map(([k,name])=>btn('ruleTab:'+k,name,game===k?'accent':'')).join('')+'</div>';
+    return modal(tabs+({quiz:rules,bluff:bluffRules,who:whoRules,dare:dareRules,bongo:bongoRules,radio:radioRules}[game]||rules)+btn('cancel','Понятно','primary large'),'rules');
   }
   if(a==='choose'){
     draft.game=id;
     updateTitle(id);
-    if(id==='bongo')draft.limit=Math.min(7,draft.limit);
-    if(id!=='quiz')draft.limit=Math.max(draft.limit,2);
+    draft.limit=seats(id,draft.limit);
     $('#lim').value=draft.limit;
     $('.intro').innerHTML=hero();
     $('.gamePicker').outerHTML=gamePicker(id,true,true);
@@ -407,7 +425,7 @@ document.addEventListener('click',e=>{
     draft.mode=a==='joinTab'?'join':'create';home();return;
   }
   if(a==='less'||a==='more'){
-    draft.limit=Math.max(draft.game==='quiz'?1:2,choose(draft.limit+(a==='less'?-1:1),draft.game==='bongo'?7:12));$('#lim').value=draft.limit;return;
+    draft.limit=seats(draft.game,draft.limit+(a==='less'?-1:1));$('#lim').value=draft.limit;return;
   }
   if(a==='joinAudience')return send('join',{name:draft.name,code:draft.code,avatar:draft.avatar,spectator:true});
   if(!room)return;
@@ -415,6 +433,10 @@ document.addEventListener('click',e=>{
   switch(a){
     case 'mode':if(id!==room.mode)send('mode',{mode:id});return;
     case 'quizPack':if(room.quizPack!==id)send(a,{pack:id});return;
+    case 'radioGuide':return modal(radioGuide+btn('cancel','Понятно','primary large'),'rules');
+    case 'signalRadio':
+    case 'shiftRadio':return send(a,{value:Number(id)});
+    case 'readyRadio':return send(a,{ready:!room.g.ready.includes(room.me)});
     case 'bongoRole':return send(a,{id,spectator:!p.spectator});
     case 'pickBongo':return send(a,{index:+id,bis:!!$('#bis')?.checked});
     case 'askSpare':return confirmAction('Взять запасную шутку?','Она сразу уйдёт на голосование. За неё получишь половину очков.','Взять запасную','spare:'+id);
